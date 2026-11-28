@@ -417,6 +417,36 @@ properties and the adbd restart, followed by a host-side `su 0 id`
 reaching uid 0. That unit already carried an authorized lab ADB
 baseline, so a clean, never-authorized device is not yet recorded.
 
+Second unit (2026-11-28, macOS host): a retail 159K, firmware build
+`FrameO.DP159K.v2025091016` (`ro.build.fingerprint`
+`rockchip/rk3326_32bit/rk3326_32bit:8.1.0/OC/163841:user/release-keys`),
+Frameo app **versionCode 80340** (v1.32.18). Two notes from it:
+
+- **Version-code gate.** The default build's placeholder APK (versionCode
+  69881) was rejected by the update task on this newer app. Rebuilding with
+  `--version-code 99999999` (any value above the installed 80340) let the
+  card through, exactly as the "newer Frameo releases" note predicts.
+- **Firmware ships a pre-installed third-party ADB key.** This unit's
+  `/data/misc/adb/adb_keys` contained exactly one line and no owner key: a
+  700-char RSA public key carrying a stranger's `user@host` comment, written
+  with a stray leading `,` (so the stored blob is 701 chars, `,QAAAA…=`). The
+  comma makes adbd skip it, but it is a supply-chain artifact worth flagging:
+  these grey-market frames can arrive with someone else's ADB public key
+  already in the authorization file. Replacing it with the owner's key (the
+  setup's normal result) removes it.
+
+  The setup script needed a fix for this case: `clean_current` strips the
+  malformed `,QAAAA…` vendor line, which on this unit left an **empty**
+  cleaned snapshot, and the script then failed the `current` key validation
+  (`ERROR: invalid current key snapshot`) because it assumed a present
+  `adb_keys` always retains at least one valid key. The fix treats an empty
+  cleaned snapshot as "establish fresh auth with the supplied key" while
+  keeping rollback pointed at the raw snapshot (the original bytes, stray key
+  included). With the fix, the card ran to completion: owner key installed as
+  the only authorization, `service`/`persist.adb.tcp.port=5555`, adbd
+  restarted, and a host-side `su 0 id` reached uid 0. `ro.secure` and
+  `ro.adb.secure` stayed `1`.
+
 ## Test plan and status
 
 The original macOS report confirmed a written/read-back boot image,
