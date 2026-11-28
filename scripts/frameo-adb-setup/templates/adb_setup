@@ -51,7 +51,12 @@ main() {
     clean_current "$attempt/adb_keys.raw" > "$attempt/adb_keys.clean" || fail 'cannot clean current snapshot'
     if [ -s "$attempt/adb_keys.raw" ]; then
       baseline_state=present
-      validate_keys "$attempt/adb_keys.clean" current || fail 'invalid current key snapshot'
+      # A frame whose only pre-existing keys are the malformed vendor prefix
+      # leaves an empty cleaned snapshot. That is not an error: establish fresh
+      # auth with the supplied key. Rollback still restores the raw snapshot.
+      if [ -s "$attempt/adb_keys.clean" ]; then
+        validate_keys "$attempt/adb_keys.clean" current || fail 'invalid current key snapshot'
+      fi
     else
       baseline_state=empty
     fi
@@ -84,7 +89,14 @@ main() {
     backup_state=present
     printf '%s\n' "$backup_state" > "$backup_state_file" || fail 'cannot save recovery state'
   else
-    backup_state=$baseline_state
+    # When the baseline is present but every pre-existing key was malformed,
+    # the cleaned snapshot is empty; record an empty recovery sidecar. The
+    # authoritative original (the raw snapshot) is preserved for rollback.
+    if [ "$baseline_state" = present ] && [ ! -s "$attempt/adb_keys.clean" ]; then
+      backup_state=empty
+    else
+      backup_state=$baseline_state
+    fi
     case "$backup_state" in
       present)
         cp "$attempt/adb_keys.clean" "$attempt/adb_keys.recovery.pending" || fail 'cannot stage recovery backup'
