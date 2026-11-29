@@ -823,3 +823,103 @@ The first screenshots on the hosted demo showed the fixed 1280-wide stage (96 px
 Verified on the panel: the two-finger hold opens the kiosk controls and reaches Android Settings.
 
 Not tested on this unit: loader mode, firmware restore, motion/PIR, the vendor boot animation, the factory test app `com.szclink.app.cldevicetest`, whether the system `Frameo` copy returns after a factory reset.
+
+## Unit on firmware v2026082413, tested on macOS (2026-11-28)
+
+A `FRAME156` on firmware `v2026082413`, newer than the other units in this record. Host: Apple
+silicon Mac (macOS 26), platform-tools 37.0.1 (ADB 1.0.41). USB-A to USB-C data cable into the
+frame's USB-C port, with the frame on its own power supply. The frame was kept off Wi-Fi until
+the backup was verified and both vendor updaters were disabled.
+
+| Observation | Value |
+| --- | --- |
+| `ro.product.brand` / `ro.product.model` / `ro.product.device` | `Pastigio` / `FRAME156` / `FRAME156` |
+| Firmware | `FrameO.DP105F.v2026082413` |
+| Fingerprint | `rockchip/rk3326_32bit/rk3326_32bit:8.1.0/OC/134143:user/release-keys` |
+| Android / patch | 8.1.0 / 2020-11-05 |
+| ABI | `armeabi-v7a,armeabi` |
+| Display | 1920x1080, 170 dpi |
+| USB (ADB) | `2218:0006`, product `FRAME156` (same vendor ID as the [fourth unit](#fourth-unit-firmware-v2026051219-tested-on-macos-2026-10-18)) |
+| eMMC | 61,071,360 sectors. p1-p15 identical to the [table above](#partition-table-emmc-mmcblk2-512-byte-sectors); `userdata` 55,458,752 sectors, as on the fourth unit |
+| WebView | `com.android.webview` 106.0.5249.126 at `/system/app/webview` |
+| Frameo | `net.frameo.frame` v1.31.18, system copy at `/system/priv-app/DP_FrameO` (not updated; never online) |
+| Vendor updaters | `com.muxintu.app.mxota` 1.2.5 (`/system/app/MXOTA`), `android.rockchip.update.service` 1.8.1 (`/system/app/RKUpdateService`) |
+| Root / SELinux | Shipped `su -c id` returns uid 0 without a prompt; `Permissive` |
+| Boot properties | `ro.boot.veritymode=enforcing`, `ro.boot.flash.locked=1` |
+| Network ADB | `persist.adb.tcp.port` and `service.adb.tcp.port` unset. With Wi-Fi up, `netstat` showed no TCP listeners |
+| Already disabled when received | `com.android.launcher3` |
+
+Partition hashes from the verified backup:
+
+| Partition | SHA-256 |
+| --- | --- |
+| `kernel` (33,554,432 bytes) | `95d4f782ae429a098d4eaafdeaefe83c0b923f3a69692370e73351128a9a79d3` |
+| `boot` (39,845,888 bytes) | `32cc8083387c51d807fef75e571ec1ed6ada7e12efecf8e90eca0870a77414ca` |
+| `recovery` (73,400,320 bytes) | `fc2aac88ebe5d17f61317b7e48c1efe2fa8399d36c77f00fd1ff3539dcfd423f` |
+
+### ADB authorization
+
+With Frameo **Settings -> About -> Beta Program -> ADB Access** on and computer photo transfer off,
+the host showed `unauthorized`. `adb kill-server` and `adb start-server` did not change it (unlike
+the fourth unit, which has the same USB vendor ID). Turning ADB Access off and on with the cable
+connected, then accepting the debugging prompt on the frame, changed the state to `device`. No key
+injection or Loader was needed. After later `adb reboot`s, the frame came back over USB by itself in
+20-24 s, without a replug.
+
+### Backup of everything before userdata (verified)
+
+The [base64 method](#backup-of-everything-before-userdata-verified) captured sectors 0-5,612,543
+in 13 minutes (618 MB gzipped). A 1 MiB `uboot` probe first matched its device-side SHA-256. The
+gzip readback was exactly 2,873,622,528 bytes, and its SHA-256 matched a separate device-side read
+of the same range. No 1 MiB block was entirely `0xCC`. Per-partition device reads matched the backup
+for every region except `oem`, which differed in exactly one byte at partition offset `0x1702b`
+(`0x00` in the backup, `0x02` later), the same JBD journal byte as on the earlier units.
+`userdata`, `mmcblk2boot0/1` and `rpmb` were not captured. Restore was not tested.
+
+On this Mac, GNU coreutils came first in `PATH`, so `base64 -D` failed (`invalid option`) and
+`base64 -d` was needed. Check which `base64` the host runs before a long capture.
+
+### A disable lost to a quick reboot
+
+`pm disable-user --user 0` for both updaters printed `new state: disabled-user`, but an `adb reboot`
+sent about one second later lost both changes: after the boot, neither package was disabled, and
+`/data/system/users/0/package-restrictions.xml` had no `enabled` attribute for them. This is the
+delayed save described in the [kiosk README](../dashboard/kiosk/README.md#start-at-boot) (#139).
+The same commands run again, followed by a wait until the file showed `enabled="3"` (9-12 s), held
+across a reboot:
+
+```sh
+adb shell "su -c 'grep -E \"mxota|rockchip.update|net.frameo\" /data/system/users/0/package-restrictions.xml'"
+```
+
+### SystemUI disabled by Frameo (likely)
+
+`com.android.systemui` was enabled at the first reads and after the first reboot. After the second
+reboot (Frameo still enabled), it was `enabled="2"` with `enabledCaller="shell:0"` in
+`package-restrictions.xml`, so a root shell disabled it. Our own commands ran as `shell:2000`, and
+none of them touched SystemUI. Frameo's system copy (`DP_FrameO.vdex`) contains `pm disable`
+strings. Other apps were not checked for root commands. This is the likely origin of the unexplained SystemUI state in the
+[eighth unit](#eighth-unit-ubuntu-mulch-131-through-vendor-2026-11-15), but the command was not
+caught in a log. After Frameo is disabled, SystemUI stays disabled, so there is no navigation bar.
+The kiosk's navigation service supplies Back and Dashboard buttons.
+
+### Kiosk and Frameo off
+
+The kiosk (`com.wesbos.homehq` 1.2) was built on macOS with JDK 21. `d8` from build-tools 34.0.0
+crashed with the `NullPointerException` noted in `build.sh`; `BUILD_TOOLS=.../build-tools/36.1.0`
+worked. It was set as HOME with the README order, and `always="true"` was confirmed after 30 s. The
+`WRITE_SECURE_SETTINGS` grant was given and the navigation service was enabled over ADB. On the panel,
+the owner confirmed that the two-finger hold reaches Android Settings -> Apps and that the floating
+Dashboard button returns to the kiosk. Then `net.frameo.frame` was disabled.
+
+After a reboot: the kiosk is HOME, and Frameo and both updaters stay disabled and do not run. The
+saved Wi-Fi network was kept (one network in `WifiConfigStore.xml`; the file was rewritten). Wi-Fi
+rejoined about 30-45 s after boot. Until then the kiosk shows its "Connect to Wi-Fi?" screen, which
+the owner at first took for Frameo; `logcat` showed no Frameo process. NTP set the clock once Wi-Fi
+was up. No `/system` or flash partition was written.
+
+### Not tested
+
+Loader mode, firmware restore, motion/PIR, WebView upgrade, network ADB, cold power-on with USB
+disconnected, the factory test app `com.szclink.app.cldevicetest`, and whether Frameo returns after a
+factory reset.
