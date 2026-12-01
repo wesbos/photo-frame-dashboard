@@ -41,8 +41,8 @@ avoided it runs as a LAN-only kiosk (this repo's [kiosk](../dashboard/kiosk/READ
   shell**. See [the boot hook](#boot-hook-lan-only-adb-and-neutralizing-iotv).
 - **TCP 5037 listens on all interfaces** and answers the adb host protocol (`FAIL… no
   devices/emulators found`). Not shown to be exploitable. Guess: a stock adb server left running.
-- **The Apple USB-C Digital AV Multiport Adapter did not pass the frame through**: it never
-  enumerated. A direct cable worked.
+- Connected through an Apple USB-C Digital AV Multiport Adapter. Several USB-A to USB-C cables
+  were tried before the frame connected.
 
 ### `iotv` on this unit
 
@@ -91,9 +91,9 @@ reported to do this; not tested whether it depends on the firmware or the app.
 **2. A 1 A power adapter.** With the USB cable plugged in the frame ran fine; the moment it was
 unplugged it reset with **no log line at all** (no panic, no shutdown, reboot reason only
 `reboot`). Powered from 1 A it then boot-looped, dying about 28 s into every boot when the Wi-Fi
-radio powers up. The supplied adapter (5 V / 2 A or more) fixed it. A connected computer hides the
-problem by helping power the board; out of the box with Wi-Fi off it ran on 1 A. Guess, not
-measured: supply sag from the Wi-Fi current spike.
+radio powers up. The supplied adapter (5 V / 2 A or more) fixed it. The frame had been connected
+to a computer over USB since unboxing, which likely hid the problem by helping power the board.
+Guess, not measured: supply sag from the Wi-Fi current spike.
 
 ## Changes made (one unit, one step at a time, owner-approved)
 
@@ -122,9 +122,9 @@ reboot. Undo with `pm enable <pkg>`.
 
 ### Network
 
-Frame joined Wi-Fi with **Privacy → Use device MAC**. Router (MikroTik): static lease, allow UDP 123
-from the frame, drop everything else from it, both above fasttrack. The frame still reaches a host
-on its own subnet, since that never crosses the router.
+Frame joined Wi-Fi with **Privacy → Use device MAC**. On the router: static lease, allow UDP 123
+from the frame, drop everything else from it. The frame still reaches a host on its own subnet,
+since that never crosses the router.
 
 ### Kiosk
 
