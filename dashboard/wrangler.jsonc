@@ -2,6 +2,7 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "home-dashboard",
   "compatibility_date": "2026-09-30",
+  "routes": [{ "pattern": "dashboard.bolachas.org", "custom_domain": true }],
   "assets": {
     "directory": "./dist"
   }
