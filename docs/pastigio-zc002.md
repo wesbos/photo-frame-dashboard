@@ -416,6 +416,128 @@ The U-Boot patch that needed `git apply --unidiff-zero` was START STOP
 (`pf1007l-v2025.10-start-stop.patch`, which has no context lines). The no-HS patch applies with a
 plain `git apply` after the base patch.
 
+## Fourth Pastigio unit: a backup that booted Android, and the journal trap
+
+From [Amazon B0D41ZMYB2](https://www.amazon.com/dp/B0D41ZMYB2) in December 2026, Linux host, repo at
+`346b712`. Same build and fingerprint as the units above, `/data` at the same sector **4,268,032** as
+the SOMY table. These values differ from every unit recorded so far, and the first two matter:
+
+| Item | This unit |
+| --- | --- |
+| eMMC capacity | **31,406,948,352** bytes (60,951,852 sectors) — matches neither documented size |
+| `ro.config.low_ram` | **`true`** (the reference units have it unset) |
+| `/system` | `mmcblk0p7`, sectors 204,800–2,301,951 (1 GiB, label `system`) |
+
+FEL from the SD-card stub worked without opening the case, the 8-bit U-Boot variant from
+[the 4-bit/8-bit note](#route-u-needed-4-bit-26-mhz-emmc) enumerated, and the single-pass backup ran
+at **9.5 MB/s** on the 8-bit bus-width build (6.7–6.9 MB/s at 4-bit).
+
+### What the journal does to an offline edit
+
+The frame booted Android once between the backup and the key write, to read `getprop` values. That
+is the case the [guarded writer](#guarded-userdata-key-writer) says to avoid, and the failure is
+worse than "the edit is gone":
+
+- The plan was built from the backup without replaying its journal. `debugfs` reported the
+  superblock as `clean`, so the write looked safe and all 9 ranges verified on the device.
+- On the next boot, `adb devices` still said `unauthorized`. Reading the ranges back showed three
+  states: the key's data blocks still held the new bytes, one bitmap block was back to the original,
+  and the superblock, group descriptors and inode were neither.
+- Cause: the image carried `needs_recovery`. The journal held transactions that had allocated
+  **11 blocks and 4 inodes**, which the backup's bitmap did not reflect. ext4 replays that journal on
+  mount and rewrites exactly the metadata `debugfs` touched outside it.
+- The half-reverted state then collided. The `/misc/adb` directory entry survived while its inode was
+  freed, and the frame handed that inode to the next file it created:
+  `/data/misc/adb/adb_keys` ended up sharing an inode with
+  `/data/misc/wifi/wpa_supplicant.conf` (316 bytes, `1010:1010`, `0660`). adbd read a Wi-Fi config
+  where key lines belong and reported `unauthorized` forever, with no error anywhere.
+
+So an unreplayed journal does not merely discard the edit — it can leave a directory entry pointing
+at another file's inode, and the symptom is a silent authorization failure.
+
+### Recovery that worked
+
+1. Read `/data` from the frame again after the boot (`dd`, 29,221,715,968 bytes, 51 min at 9.5 MB/s).
+   The current device bytes are the only valid base; the old backup no longer describes the device.
+   This unit's read was taken while the frame sat in U-Boot/UMS, so nothing moved during it.
+2. `e2fsck -fy` a **copy** of that read. It reports `recovering journal`, then fixes the free-block and
+   free-inode counts and the `Padding at end of inode bitmap` these images all carry. `e2fsck -fn`
+   must then be silent.
+3. Edit that clean copy with `debugfs -w`, then `e2fsck -fn` again — 485 files, no errors.
+4. Generate the plan against the **raw device read**, not the fsck'd copy. The guard compares every
+   planned range to what is on the device now, and fsck's own corrections would fail that comparison.
+5. Include the **journal superblock** in the plan. Find it with `debugfs -R "stat <8>"`: on this unit
+   the journal starts at FS block 66,050, i.e. absolute sector **4,796,432**, well outside the
+   metadata cluster at the start of the partition. Its `s_start` was 1 (pending) while the cleaned copy
+   had 0. Clearing `needs_recovery` while leaving a pending journal is how a frame ends up with a
+   `/data` that will not mount cleanly, so that block has to be written with the rest.
+
+The final plan was 9 ranges, 11,264 bytes: superblock, group-descriptor table (14 sectors), block
+bitmap, journal superblock, inode bitmap, the new inode, the `/misc/adb` directory entry, and the key's
+data and extended-attribute blocks. All nine read back as the new bytes, and `e2fsck -fn` on the
+device read patched with those ranges was clean. First boot after that: `device`, and `su 0` gave
+`uid=0(root)` with the same `CapBnd: ffffffe0000000c0` as the other units.
+
+There is no shortcut to step 1 that stays honest. Planning against the pre-boot backup needs the
+fsck-corrected metadata written too, which came to 1,047 ranges and 563 KB — past the writer's RAM
+budget, and it would silently revert a session of `/data` state.
+
+### `ro.config.low_ram=false` without opening the case
+
+On this build the flag is `true`, which low-RAM Android uses to trim background apps aggressively.
+`ro.*` properties are read-only at runtime, and the on-device route fails for a documented reason:
+`su 0 mount -o rw,remount /system` answers `Operation not permitted`, because `CapBnd` has no
+`CAP_SYS_ADMIN`. So it is the same offline machinery applied to `/system`:
+
+- `/system` is mounted read-only and had not been written since the backup, so the partition in the
+  backup was still valid — confirmed by streaming the live partition over `adb exec-out su 0 dd` and
+  comparing the full 1 GiB with `cmp` (byte-identical).
+- `e2fsck -fy` on a copy fixed the same inode-bitmap padding; `debugfs -w` removed and rewrote
+  `/build.prop` (`rm` + `write`, `mode 0644`, `uid/gid 0`, and the original
+  `security.selinux = u:object_r:system_file:s0` copied byte-for-byte **including its trailing NUL** —
+  `ea_set -f <file>` with a 26-byte value, since the flag-less form stores 25 and drops the NUL).
+  `ro.config.low_ram=true` → `false` at the same line.
+- 5 ranges, 5,632 bytes at partition start sector **204,800**; all verified on the device afterwards.
+- `getprop ro.config.low_ram` returns `false` after a reboot, which is the only proof that matters —
+  the file alone is not.
+
+### Post-root setup notes
+
+- **USB is not enough on this build.** Ubuntu's `51-android.rules` maps Allwinner `1f3a` for products
+  `1000` and `1010` but not the Android interface `1001`, so the node stays `root:root` and
+  `adb` reports `no permissions`. One rule fixes it, and adb must then run as the user who owns
+  `~/.android` — a root adb server signs with `/root/.android/adbkey` and will never match the key
+  in the frame's userdata:
+
+  ```sh
+  echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="1f3a", ATTR{idProduct}=="1001", MODE="0660", GROUP="plugdev"' \
+    | sudo tee /etc/udev/rules.d/51-allwinner-adb.rules
+  sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=usb --attr-match=idVendor=1f3a
+  ```
+
+- **LAN ADB.** `adb tcpip 5555` works once Wi-Fi is up, and `su 0 setprop persist.adb.tcp.port 5555`
+  keeps it across reboots. This unit arrived with no Wi-Fi network configured, but
+  `com.android.settings` is still installed even though SystemUI is disabled, so
+  `am start -n com.android.settings/.wifi.WifiSettings` puts a real picker on the panel and the
+  password is typed on the device.
+- **Making a replacement launcher the home app.** `cmd` does not exist on this Android 6 build
+  (`cmd package set-home-activity` fails with `cmd: not found`) and there is no home-picker UI with
+  SystemUI gone. `pm disable-user` also refuses from `uid 2000`; the working sequence is
+  `su 0 pm disable-user --user 0 net.frameo.frame` after the replacement is installed, which leaves the
+  new app as the only HOME. Disabling Frameo first leaves no HOME at all.
+- **A kiosk WebView on this build must not show its own error page.** Android is up before Wi-Fi
+  associates, so the first request fails DNS and Chromium paints "Webpage not available" on the wall.
+  Hiding the view in `onReceivedError` is not sufficient: `onPageFinished` fires for a **failed** load
+  too and re-reveals it. Track a per-load failure flag (`onPageStarted` clears it, both
+  `onReceivedError` overloads set it, the API-23 one gated on `isForMainFrame()`), reveal only on
+  success, and retry with backoff. Here the panel stays black for about 60 s at cold start on this
+  unit's Wi-Fi and then paints itself.
+- The frame has no RTC battery, so its filesystem timestamps are uptime-relative (the superblock
+  showed `s_mtime: 9`); the clock corrects itself from the network after boot.
+
+Untested on this unit: any full-device restore, long-run stability of the kiosk app, and a write plan
+for `/vendor` or the boot partition.
+
 ## What remains untested or unpublished
 
 - On the first Pastigio unit: the repository's complete PF1007L Route U / Route S, and
@@ -458,7 +580,10 @@ code path that build patches out.
 **Only edit a copy of a backup taken from a frame that has not booted Android since.** Booting
 changes `/data`, and the script then refuses (the eMMC no longer holds your recorded bytes). Check
 the copy is clean first: `debugfs -R stats` must not list `needs_recovery`; an unreplayed journal
-makes a `debugfs -w` edit unsafe.
+makes a `debugfs -w` edit unsafe. If the frame has already booted since the backup — or the check
+finds `needs_recovery` — do not plan against that image: see
+[the journal trap](#fourth-pastigio-unit-a-backup-that-booted-android-and-the-journal-trap) for the
+recovery that works, which needs a fresh `/data` read and the journal superblock in the plan.
 
 Prepare it from a pristine and an edited copy of your own verified `/data`
 backup (edit the copy with `debugfs -w`, e.g. adding your host's public ADB
