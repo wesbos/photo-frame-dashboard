@@ -149,6 +149,96 @@ vendor Home enabled and selected, and follow the README backup rule. The receive
 launch attempt; network retries happen inside the kiosk. It does not launch Firefox or switch
 Home apps. Some vendor firmware blocks boot broadcasts or background launches entirely.
 
+### Wireless ADB re-arm (opt-in)
+
+Some firmware resets `adb_wifi_enabled` to 0 at every boot (Android 15 Allwinner builds such as
+the Winnovo CA151), killing network debugging until USB is attached. If the kiosk is installed
+anyway and has the `WRITE_SECURE_SETTINGS` grant below, it can re-arm the setting itself:
+
+```sh
+adb shell pm grant com.wesbos.homehq android.permission.WRITE_SECURE_SETTINGS
+adb shell am start -n com.wesbos.homehq/.MainActivity --ez adb_wifi true --ez boot true
+```
+
+The flag persists to prefs and both `BootReceiver` and `MainActivity.onCreate` write
+`adb_wifi_enabled=1` at every boot, plus `adb_allowed_connection_time=0` so the paired adb key
+does not expire after 7 days idle (vendor default). The per-SSID "allow on this network" approval
+dialog still applies once per network — approvals persist in the keystore, so later re-arms are
+silent. Undo with `--ez adb_wifi false`. Off by default: the grant alone does not arm adb.
+
+## Frame control over LAN (no adb needed)
+
+The kiosk runs a small HTTP control API on port **8377** while its process is alive — and as the
+persistent Home app it stays alive. It answers one request at a time; replies are JSON.
+
+```sh
+curl http://<frame-ip>:8377/status          # version, ip, ssid, volume, uptime, live grants
+curl http://<frame-ip>:8377/caps            # {deviceOwner, secureSettings, writeSettings, wifiScan}
+curl -X POST 'http://<frame-ip>:8377/brightness?pct=40'
+curl -X POST 'http://<frame-ip>:8377/volume?pct=25'
+curl 'http://<frame-ip>:8377/wifi/scan'     # last scan results; hit twice (~1s apart) for fresh
+curl -X POST 'http://<frame-ip>:8377/wifi/add?ssid=MyNet&pass=secret&security=wpa2'
+curl -X POST 'http://<frame-ip>:8377/wifi/remove?ssid=MyNet'
+curl -X POST 'http://<frame-ip>:8377/settings?table=global&key=airplane_mode_on&value=0'
+curl 'http://<frame-ip>:8377/settings?table=global&key=private_dns_specifier'
+curl -X POST 'http://<frame-ip>:8377/private-dns?specifier=abc123.dns.nextdns.io'
+curl -X POST 'http://<frame-ip>:8377/private-dns?specifier=off'
+curl -X POST 'http://<frame-ip>:8377/kiosk/url?url=http%3A%2F%2Fha.local%3A8123%2Fdash'
+```
+
+Parameters may be URL-encoded query args, a form body, or a flat `{"key": "value"}` JSON body.
+
+**Auth (optional):** the API is open on the LAN by default. Set a token and every request must
+then carry it in the `X-Homehq-Token` header:
+
+```sh
+adb shell am start -n com.wesbos.homehq/.MainActivity --es ctrl_token <token>
+adb shell am start -n com.wesbos.homehq/.MainActivity --es ctrl_token ''   # back to open
+```
+
+**Wi-Fi add** uses `WifiNetworkSuggestion`: the system joins the suggested network when in range
+and asks for no dialog; on Android 10+ this is the only non-owner path to provision a network
+from an app. `/wifi/scan` needs a runtime grant:
+
+```sh
+adb shell pm grant com.wesbos.homehq android.permission.NEARBY_WIFI_DEVICES   # Android 13+
+adb shell pm grant com.wesbos.homehq android.permission.ACCESS_FINE_LOCATION  # older
+```
+
+**Brightness** writes this window unconditionally and the system default when the
+`WRITE_SETTINGS` appop is granted (`appops set com.wesbos.homehq WRITE_SETTINGS allow`).
+`/settings` writes land when the matching grant is held: `global`/`secure` need
+`WRITE_SECURE_SETTINGS` (already used for the adb re-arm above), `system` needs `WRITE_SETTINGS`.
+
+**Private DNS** (`/private-dns`, strict DoT) needs `WRITE_SECURE_SETTINGS` or Device Owner.
+Point it at a filtering resolver profile to sink vendor telemetry on-device on any network —
+for example a NextDNS profile blocking `*.efercro.com` on the YHK/AiMOR frames. The vendor apps
+resolve through the system resolver and carry no hardcoded cloud IPs (audited in the CA151
+build), so a strict-mode failure fails closed.
+
+### Device Owner (opt-in; verified on an Allwinner A537 frame)
+
+`AdminReceiver` is declared so a one-time adb command can try to promote the kiosk:
+
+```sh
+adb shell dpm set-device-owner com.wesbos.homehq/.AdminReceiver
+```
+
+It only succeeds while the device has **no Android accounts** (app accounts like AiMOR pairing
+don't count) — try it right after setup, before signing anything in. If it lands, `/caps`
+reports `deviceOwner:true` and these calls go live:
+
+```sh
+curl -X POST 'http://<frame-ip>:8377/reboot'
+curl -X POST 'http://<frame-ip>:8377/wifi/enabled?on=1'            # Android 15+
+curl -X POST 'http://<frame-ip>:8377/packages/suspend?pkg=com.efercro.calendar&suspend=1'
+```
+
+Package suspend is Device Owner's `pm disable`: suspending `com.efercro.calendar` and
+`com.yhk.qeota` kills the vendor cloud channel from inside the app (set homehq as Home first —
+the vendor app is the stock launcher). Removing Device Owner later requires the app to call
+`clearDeviceOwnerApp` on itself or a factory reset — do it before uninstalling.
+
 ## Returning from Android Settings or another app
 
 While MainActivity is paused, Home HQ pauses WebView lifecycle and page timers, plus native

@@ -9,6 +9,19 @@
   <!-- Only used by BootReceiver, which is disabled until turned on with adb (see its class comment). -->
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <!-- Control plane (FrameControl/ControlServer): volume and Wi-Fi suggestions need no grant;
+       WRITE_SETTINGS is an appop granted with `appops set <pkg> WRITE_SETTINGS allow`;
+       NEARBY_WIFI_DEVICES (API 33+) / ACCESS_FINE_LOCATION are runtime grants via `pm grant`
+       for /wifi/scan. neverForLocation keeps the scan working with Location services off. -->
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
+  <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"
+      android:usesPermissionFlags="neverForLocation" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
   <application
       android:label="Home HQ"
@@ -57,6 +70,20 @@
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
     </activity-alias>
+    <!-- Lets `adb shell dpm set-device-owner com.wesbos.homehq/.AdminReceiver` promote the kiosk
+         to Device Owner while the device has no Android accounts (see its class comment). -->
+    <receiver
+        android:name=".AdminReceiver"
+        android:label="Home HQ device control"
+        android:permission="android.permission.BIND_DEVICE_ADMIN"
+        android:exported="true">
+      <meta-data
+          android:name="android.app.device_admin"
+          android:resource="@xml/device_admin" />
+      <intent-filter>
+        <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+      </intent-filter>
+    </receiver>
     <!-- Off by default: opens the kiosk after boot on frames that keep their own Home app. -->
     <receiver
         android:name=".BootReceiver"

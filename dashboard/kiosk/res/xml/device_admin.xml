@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Declared policies gate only the interactive admin-activation consent; a Device Owner set
+       via `adb shell dpm set-device-owner` ignores the list and gets full control regardless.
+       Keep the usual suspects listed so the app also works as a plain (non-owner) admin. -->
+  <uses-policies>
+    <limit-password />
+    <watch-login />
+    <reset-password />
+    <force-lock />
+    <expire-password />
+    <encrypted-storage />
+    <disable-camera />
+    <disable-keyguard-features />
+  </uses-policies>
+</device-admin>
