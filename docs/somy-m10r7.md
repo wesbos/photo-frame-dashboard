@@ -1,6 +1,11 @@
-# SOMY M10R7 10.1" (FLYRUIT box, Frameo, Allwinner A33 `astar_xr819`, Android 6.0.1)
+# SOMY / DPF M10R7 10.1" (Frameo, Allwinner A33 `astar_xr819`, Android 6.0.1)
 
-Record of one unit, tested on 2026-10-21. Host: macOS on a personal Mac (a managed work Mac
+Two firmware variants are recorded here. The original `M10R7_20260313` unit needed an
+SD-card boot patch; the [second unit on `M10R7_20251110`](#second-unit-usb-adb-without-a-boot-patch)
+had working USB ADB and shipped `su`, without a boot patch. Match the build before choosing a route.
+
+Unless stated in the second-unit section, the observations below describe the original unit,
+tested on 2026-10-21. Host: macOS on a personal Mac (a managed work Mac
 blocked unknown USB devices and was not used for the frame). Observations are kept separate from
 guesses. The serial, MAC addresses, eMMC CID and the patched boot hash (it contains the owner's
 ADB key) are left out.
@@ -215,3 +220,141 @@ still worked (it comes from the boot patch, not from Frameo's ADB toggle). Undo:
 - USB from Windows or Linux, FEL over USB, a full-eMMC backup (only the first 2 GiB was dumped).
 - The restore script on this unit.
 - Long-term low-RAM behaviour, screen density.
+
+
+## Second unit: USB ADB without a boot patch
+
+Tested on 2026-12-06/07, from macOS. This unit was bought from the owner-reported
+[Amazon US listing B0BYHJ1NXT](https://www.amazon.com/dp/B0BYHJ1NXT), a different listing from
+the first unit. A listing is purchase provenance, not a guarantee that another order will have
+the same board or firmware. No boot patch, SD-card boot or `/system` change was needed.
+
+### Identity and access
+
+| Item | Observed value |
+| --- | --- |
+| Frameo About | `DPF M10R7`; Android 6.0.1 (API 23); Frameo v1.28.14 (58400) |
+| Firmware | `M10R7_20251110` |
+| Fingerprint | `Allwinner/astar_xr819/astar-xr819:6.0.1/MOB30R/20251110:eng/test-keys` |
+| Manufacturer / brand / model | `Allwinner` / `SOMY` / `M10R7` |
+| CPU / platform | `ro.sys.cputype=QuadCore-A33`; `ro.board.platform=astar` |
+| Display / WebView | 1280x800; stock WebView 106.0.5249.126 |
+| Low-RAM mode | `ro.config.low_ram=true` |
+| Working USB connection | USB-C at the frame, USB-A at a USB-C hub connected to the Mac |
+| ADB | Frameo Settings → About → Beta Program → ADB access enabled; authorized USB `adb shell` was UID 2000 |
+| Shipped root | `adb -d shell su 0 id` returned UID 0; `CapEff`/`CapBnd` were `ffffffe0000000c0`, lacking `CAP_DAC_OVERRIDE` and `CAP_SYS_ADMIN` |
+
+Start with the stock ADB toggle and a known data cable. The tested connection used a
+USB-A-to-USB-C cable through a USB-C hub. Direct USB-C-to-USB-C compatibility was not
+established. The same Mac reconnected over USB after a later `adb reboot`.
+No ADB key or boot image was patched. Whether the key check rejects a second computer was not
+tested; an authorized first connection alone does not prove that authentication is disabled.
+
+Read-only identity checks used on this build:
+
+```sh
+adb devices -l
+adb -d shell getprop ro.build.display.id
+adb -d shell getprop ro.build.fingerprint
+adb -d shell id
+adb -d shell su 0 id
+adb -d shell su 0 cat /proc/self/status
+```
+
+UID 0 does not imply unrestricted root on this build. In particular, the capability mask does
+not grant a normal `/system` remount or bypass every file's ownership checks. The earlier
+unit's boot patch, image lengths and hashes are not interchangeable with this record.
+
+### Verified private backup
+
+Before installing apps, a binary USB `adb exec-out` stream read the complete eMMC user area,
+plus its separate boot areas. Compression used the frame's shipped `gzip -1`; compressed files
+were saved only on the host. A separate boot-partition read matched an on-device MD5 before
+the full capture, checking that the transport was binary-clean.
+
+| Captured area | Decoded bytes |
+| --- | ---: |
+| `mmcblk0` | 31,037,849,600 |
+| `mmcblk0boot0` | 4,194,304 |
+| `mmcblk0boot1` | 4,194,304 |
+
+All three archives passed gzip CRC/readback, exact decoded byte counts, and SHA-256 comparison
+between the acquisition stream and the saved archive's decoded contents. No 4 KiB `0xCC`
+filler blocks were found. Independent reads of `bootloader`, `env`, `boot`, `recovery`,
+`system`, `boot0` and `boot1` matched their saved ranges. Whole-disk hashes and dumps remain private.
+
+| Stock firmware partition | Size | SHA-256, including partition padding |
+| --- | ---: | --- |
+| `boot` (`mmcblk0p6`) | 16,777,216 B | `bb7870be0db95000f4093b347ce36cfe77346ce379052e1f4ac6649ca893369f` |
+| `recovery` (`mmcblk0p9`) | 33,554,432 B | `c4537819e17d4d1774e0b9c64cfe98267be2bbc6155a61a3ef14f1afc26870e8` |
+
+The user area has 60,620,800 sectors of 512 bytes. `/data` (`UDISK`, p1) starts at sector
+4,268,032 and spans 56,352,768 sectors, ending at the end of the user area. `boot` starts at
+172,032 and `recovery` at 2,334,720. Do not reuse the first unit's userdata size.
+
+This was a live Android capture: userdata and cache could change during acquisition. RPMB was
+not captured, and restoration has not been exercised. This is not a tested recovery procedure.
+
+### Launcher, browser and navigation
+
+| App | Version tested | Observation |
+| --- | --- | --- |
+| KISS (`fr.neamar.kiss`) | 3.30.0 | Home opened Android Settings and installed apps; KISS resumed as Home after reboot |
+| Firefox (`org.mozilla.firefox`) | 143.0.4, ARMv7 | Installed, opened and rendered web pages; this Firefox branch no longer receives security updates |
+| VirtualSoftKeys (`tw.com.daxia.virtualsoftkeys`) | 0.2.0.180212.1 | Overlay navigation over Firefox and Settings; Home returned to KISS in ADB-driven touch tests |
+| Automate (`com.llamalab.automate`) | 1.54.0-play | Installed and opened; scheduled screen-off/wake was not configured or validated |
+
+The navigation overlay needs display-over-other-apps permission and its Accessibility service.
+With a 3-second disappearance delay, swipe up from the bottom edge to reveal Back, Home and
+Recents without permanently covering KISS's bottom search field. These were ADB-driven UI
+checks, not an independently recorded by-hand recovery check on the panel. Frameo was not
+disabled, and the repository kiosk was not installed on this unit.
+
+The added apps can be removed with `adb -d uninstall <package>` using their package names above;
+uninstalling KISS removes the selected Home app, so choose and verify another Home first.
+
+### VirtualSoftKeys service error after boot
+
+VirtualSoftKeys initially worked, then showed a service error after a restart. Its component
+remained in `enabled_accessibility_services`, but `dumpsys accessibility` and `dumpsys activity
+services tw.com.daxia.virtualsoftkeys` showed that it was not bound. Boot logs recorded:
+
+```text
+BackgroundManagerService: package not in whitelist: tw.com.daxia.virtualsoftkeys
+BackgroundManagerService: skipService Intent { cmp=tw.com.daxia.virtualsoftkeys/.service.ServiceFloating (has extras) } because of activity not started!
+```
+
+The firmware's `BackgroundManagerService` and Binder interface were inspected read-only from
+this unit. As in the [January PF1007L background-service finding](allwinner-a33-pf1007l.md#vendor-background-cleanup-the-list-is-an-exception-list-on-this-build),
+`Settings.System.kill_background_services_list` is a comma-separated **exception** list when
+all-app cleanup is enabled, despite its internal `Blacklist` name. A settings observer reloads
+it live; `allowBackgroundTask` and `skipService` consult it. This interpretation was confirmed
+on this firmware, not inferred only from the setting name.
+
+The repair saved the exact original setting (absent here), then added only
+`tw.com.daxia.virtualsoftkeys`, preserving any existing entries. The live allow query changed
+from false to true for VirtualSoftKeys while an unlisted probe stayed false. Cleanup for other
+apps remained enabled (`kill_background_services=1`). Its Accessibility component was then
+removed and re-added to trigger binding, preserving KISS's existing accessibility component.
+
+After an actual reboot, the exception persisted and Android bound the service automatically,
+before the VirtualSoftKeys activity was opened. The overlay appeared over Settings and its
+Home button returned to KISS. No firmware file or partition was changed by the repair.
+
+Undo plan, not exercised: restore the exact prior exception list, only if the current value
+still matches the value written during repair. When the original key was absent, this
+firmware's reload method ignores null/empty strings: deleting the key alone leaves the live
+in-memory exception. A single comma makes Java's split produce an empty list and reloads it;
+then remove the key. Do not clear someone else's entries or apply this firmware-specific
+behavior without checking the implementation and current value. Uninstalling VirtualSoftKeys
+also removes the overlay.
+
+### Limits and unsuccessful checks
+
+- No Windows/Linux USB test, second-computer ADB authentication test, network ADB test, FEL,
+  boot patch or firmware-restore test was performed on this unit.
+- The owner reported that Frameo's Sleep mode did not provide the requested scheduled display
+  off/on behavior while using the Android setup. The cause was not isolated. Automate was
+  installed as an alternative, but its scheduled sleep/wake behavior is unverified.
+- No Android upgrade, Play Store installation, WebView replacement or long-term stability
+  validation was performed.
