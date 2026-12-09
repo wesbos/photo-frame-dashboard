@@ -20,6 +20,11 @@ all**. The small boot app used for that is in
 
 The same `astar_d7` platform is also documented for the [Rovesky / Uhale frame](uhale-a33-astar-d7.md).
 
+A second unit with a newer build (`TZ-101`, `A103T-V1.0-whale-202608181631`, Frameo v1.31.18) is
+recorded in [Second unit](#second-unit-tz-101--whale-202608181631-2026-12-08). It has the same
+board and partition table, and the same USB cable and root results, but the ADB toggle is
+somewhere else, and its boot app and Frameo findings are new.
+
 ## Observations (read-only unless noted)
 
 ### Identity
@@ -241,6 +246,87 @@ unit avoided. If you build a boot app like this one, don't run root scripts from
 `/data/local/tmp` (any app or the shell user can write there), bind `busybox httpd` to
 `127.0.0.1` rather than every interface, and keep a launcher installed so there is a way back.
 
+## Second unit: `TZ-101` / `whale-202608181631` (2026-12-08)
+
+One more unit sold as "QOCEN J1008", bought on [Amazon US, ASIN B0D9Q363B4](https://www.amazon.com/dp/B0D9Q363B4).
+This only records where the owner bought it. That the listing always ships this board is not
+established, and nothing says it is the first unit's listing. Host: macOS on Apple silicon, `adb` from Homebrew. Observations are kept separate
+from guesses. Serials, MAC and IP addresses and Wi-Fi names are left out.
+
+### What differs from the first unit
+
+| | First unit (above) | This unit |
+| --- | --- | --- |
+| About screen | `QOCEN J1008`, Frameo `v1.32.12_-_OTA_test` | `QOCEN J1008`, Frameo `v1.31.18` |
+| `ro.product.model` | `JSC` | `TZ-101` |
+| Firmware | `A103T-V1.0-frameo26-250723` | `A103T-V1.0-whale-202608181631` |
+| Fingerprint | `.../MOB30R/20250723:user/test-keys` | `Allwinner/astar_d7/astar-d7:6.0.1/MOB30R/20260818:user/test-keys` |
+| Kernel | 3.4.39 `#182`, built 2025-07-23 | 3.4.39, built 2026-08-18 |
+| ADB toggle | Settings → About → ADB access | Settings → About → **Beta Program** → ADB access (not directly under About) |
+
+- Same: Allwinner A33 `astar_d7`, Android 6.0.1, 1280x800, SELinux permissive, WebView 44,
+  eMMC of 61,071,360 sectors with an identical partition table, and the same OTA host property
+  (`www.zhsjtech.com:2300`; nothing on the frame was seen using it).
+- Same: the USB-C port needed a USB-A to USB-C **data** cable through an adapter. USB-C to
+  USB-C did not enumerate.
+- Same: `su -c id` returns uid 0 from the shipped `su`, with no prompt.
+- Boot partition SHA-256 `71f64fc78648874bd1ac43bb7356b406931ab860af876051a3e421bc2368dc91`.
+  Do not assume it matches another unit's.
+- Frameo here is a system app under `/system/priv-app/frameo`, and had not been updated.
+- The scripts in `scripts/firefox-home/` do not run on this unit: they need Android 8 or newer
+  (`minSdk 26`), and this is Android 6.0.1.
+
+### Backup (read-only)
+
+Done over USB ADB before any change: `dd` through `adb exec-out` with `su -c` of 12
+partitions (everything on the eMMC except UDISK, which is `/data`, and cache). Eleven of them
+matched an md5 taken on the frame. As in the first unit, the **raw `system` image could not be matched**
+(three reads gave three md5s on a live system), so a file-level `tar` of `/system` plus a
+per-file md5 list was taken instead: 1617 files, all matching. About 3.2 GB in total.
+
+Two traps while scripting it with `adb`: `adb shell` reads the loop's stdin, so a `while read`
+loop needs `</dev/null` on each call, and `adb push` leaves files `0600` root-only, so a
+`busybox httpd` running as the shell user cannot read them until they are `chmod`ed.
+
+### Disabling Frameo
+
+After the way back (Android settings from the countdown screen) had been proved by hand:
+
+```
+adb shell su -c 'pm disable-user --user 0 net.frameo.frame'
+```
+
+Before disabling it, Frameo held **two permanent root shells**; afterwards its process and both
+shells were gone. Undo:
+`adb shell su -c 'pm enable net.frameo.frame'`.
+
+### A boot app with no service and no root script
+
+Same finding as above (`BackgroundManagerService` blocks services and `BOOT_COMPLETED`), but a
+cleaner app. It registers as the HOME activity and holds everything in its own process:
+
+- A loopback-only HTTP server (127.0.0.1:8080, in a thread of the app) serves the built dashboard
+  from the APK's own assets, so there is no `busybox httpd`, no script in `/data/local/tmp` and
+  no files to keep in step. `INTERNET` is the only permission, to bind that socket.
+- On start it shows a 10 s countdown with buttons for Android settings, Wi-Fi settings and
+  Firefox, so there is always a way back. It then opens Firefox on the page.
+- **Firefox only allows full screen after a touch.** The page shows a "Tap to start" overlay when
+  asked (`?fullscreen=1`) and tells the app, which sends one `su -c "input tap 640 400"`. A root
+  `input tap` counts as the gesture.
+- Measured: about 100 s from `adb reboot` or a cold power cycle to a fullscreen dashboard,
+  unattended, with no `/system` write.
+- **`adb install -r` clears the default-HOME choice.** After every update the "Use Dashboard Home
+  as Home?" picker appears again until you choose Always on the panel.
+- The dashboard's demo pictures load from `picsum.photos` and its page loads Google Fonts. On a
+  frame with no internet the fonts stylesheet **stalls the first paint** (blank page) and the
+  pictures stay empty. Removing the two `fonts.googleapis.com` / `fonts.gstatic.com` lines and
+  serving the pictures from the app's assets fixed both.
+- The Wi-Fi MAC and IP **change every time the frame rejoins Wi-Fi**, so anything keyed to
+  either will not stay matched.
+
+The app is built with command-line tools (`aapt2`, `javac --release 8`, `d8 --min-api 23`,
+`zipalign`, `apksigner`) with minSdk and targetSdk 23, and is not in this repo.
+
 ## Undo
 
 | Change | Undo |
@@ -249,6 +335,7 @@ unit avoided. If you build a boot app like this one, don't run root scripts from
 | Launcher / Firefox | `adb uninstall amirz.rootless.nexuslauncher`, `adb uninstall org.mozilla.firefox` |
 | Dashboard + server | Stop `busybox httpd` (or reboot), then `rm -r /data/local/tmp/homehq /data/local/tmp/homehq-start.sh /data/local/tmp/homehq-start.log`. It does not start again once the HOME app is gone |
 | Frameo as HOME | Press Home and pick Frameo, or clear defaults as above |
+| Frameo disabled (second unit) | `adb shell su -c 'pm enable net.frameo.frame'` |
 
 Nothing was written to `/system`, so there is nothing to restore there.
 
