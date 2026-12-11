@@ -278,8 +278,31 @@ HQ's rebind and the background manager, not a vendor app.
 When the buttons are missing, `adb shell am start -n com.wesbos.homehq/.MainActivity` brings the
 dashboard back from Android Settings.
 
+## Bootloader unlock and LineageOS GSI
+
+On two units with the same firmware (`PF1508_20260725`, `ro.boot.dramfreq=936`,
+`ro.boot.dramsize=2048`, `ro.boot.dram_para_select=4`, macOS Apple silicon host, 2026-12-06 to
+2026-12-11), the bootloader was unlocked **100% over USB** (no soldering or UART) and replaced with
+**LineageOS 22.2** (Android 15 QPR2, Chromium 142 WebView; two units) and **LineageOS 23.2**
+(Android 16 QPR2, Chromium 148 WebView; one unit) via Project Treble GSI:
+
+- Stock fastboot (`1f3a:1010`) accepts `oem efex`, dropping into BROM FEL (`1f3a:efe8`), where
+  unsigned RAM execution works despite `SID_SECURE_MODE = 1`.
+- Running stock `boot0_sdcard.fex` (`V0.72900`, slot 4) in RAM via a returning FEL trampoline brings
+  up 2 GiB LPDDR3, allowing a RAM-patched stock inner U-Boot to inspect and write byte 511 of the
+  last sector of `frp` (`0x00` → `0x01`), after which unmodified stock `fastboot oem unlock`
+  updates OP-TEE `secure_storage` natively and unlocks the bootloader permanently (wiping
+  `userdata`).
+- On LineageOS, AiMOR and Allwinner's `awbms` background manager are gone and standard Android
+  navigation is present, so `dashboard/kiosk` runs without `NavigationService` or
+  `WRITE_SECURE_SETTINGS`.
+
+See [allwinner-a333-pf1508-lineageos.md](allwinner-a333-pf1508-lineageos.md) and
+[`scripts/a333-pf1508/`](../scripts/a333-pf1508/) for the full procedure, SHA-256-pinned downloads,
+safety guards, backup-rule disclosure, and post-install setup.
+
 ## Not tested
 
-- The hosted dashboard over Wi-Fi.
-- Network ADB, root, factory reset, OTA behavior, and whether the USB-C port does host mode.
+- Installing a vendor OTA on stock firmware (the July-to-November OTA archive was inspected offline on
+  the host only).
 - Exactly how many taps on **Model** open the password box.
