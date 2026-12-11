@@ -3,7 +3,8 @@
 One unit, an Anna Bella 15.6" frame from [Amazon US](https://www.amazon.com/dp/B0H4VVFPG6?tag=webo080-20),
 tested 2026-10-17 from macOS (Apple silicon, `adb` 37.0.0). Observations are separate from
 guesses, and guesses are marked. A third unit (same firmware and fingerprint, macOS host,
-2026-11-07) added the notes that say so.
+2026-11-07) added the notes that say so. A fourth (same fingerprint, Windows 11 host, 2026-12-10)
+followed this doc as written and added the notes on KeepTesting and network traffic.
 
 This is a different platform from the other AiMOR frames in this repo: Android 15, 64-bit, on an
 Allwinner A333. Persistent USB ADB took about five minutes, through the factory test app from
@@ -69,7 +70,7 @@ stick on an OTG adapter, and it's unknown whether the USB-C port does host mode.
 - **A saved factory Wi-Fi network**, `A8-20` (WPA2/WPA3), before any Wi-Fi setup. The frame
   would join it whenever it's in range. Removed with `adb shell cmd wifi forget-network <id>`, using the ID that
   `adb shell cmd wifi list-networks` shows for it (it was `0` here); it
-  stayed gone after reboots. On the third unit it was named `A8-21` (also ID `0`), so check
+  stayed gone after reboots. On the third and fourth units it was named `A8-21` (also ID `0`), so check
   `list-networks` instead of looking for an exact name.
 - **AiMOR** (`com.efercro.os.aimor`, in `/system/system_ext/priv-app/AUMIOS_MoShare`) runs as the
   `system` user and was the Home app (`cn.nineox.robot.aimor.activity.NavigationActivity`). Its
@@ -83,6 +84,19 @@ stick on an OTG adapter, and it's unknown whether the USB-C port does host mode.
 - Other vendor packages: `com.yhk.qeota` (OTA, runs as `system` at boot), `com.softwinner.update`,
   `com.softwinner.runin` (Allwinner's factory burn-in app, runs at boot), `com.yhk.devicenewtest`
   (the test app), `com.yhk.rabbit.yhkages`.
+- **KeepTesting** (`com.clock.pt1.keeptesting` 2.9.47, `/system/app/KeepTesting`), a factory stress
+  tester: reboot, sleep/wake, DDR, storage, Wi-Fi and Bluetooth tests, a "monkey" that injects
+  random touches, and scheduled reboot and shutdown. It's flagged `PERSISTENT` and has a boot
+  receiver, so its process runs after every boot. It holds `MASTER_CLEAR`, `REBOOT`,
+  `INJECT_EVENTS`, `WRITE_SECURE_SETTINGS` and `INTERNET`, and every activity, service and receiver
+  is exported with no permission, so any installed app can start its tests. Its `classes.dex` names
+  no hosts or URLs; the manifest carries Umeng analytics keys, but the APK has no Umeng code.
+  Found on the fourth unit; its name doesn't match the `efercro`/`yhk`/`softwinner` checks below.
+- `com.yhk.rabbit.yhkages` is "System Video Time" (`yhk_Video_AgesRecord.20250314`), a burn-in
+  video player that runs as `system`. Its `classes.dex` has no URLs.
+- The test app `com.yhk.devicenewtest` also runs as `system`. Its main activity is exported with no
+  permission, so any installed app can open the screen with the ADB and factory-reset buttons. Its
+  code names `www.baidu.com` and `172.16.9.1` (guess: for its Wi-Fi test).
 - No listening TCP ports, no device owner, no accounts.
 
 ## A Home app that isn't AiMOR
@@ -138,6 +152,21 @@ adb shell pm uninstall -k --user 0 com.softwinner.runin      # factory burn-in, 
   `adb shell settings put global ota_disable_automatic_update 1` turns it off.
 - Afterwards the Home handlers are the kiosk, KISS and `FallbackHome`, so **Open launcher** reaches
   KISS (checked by hand). No `efercro`, `yhk` or `softwinner` processes run.
+
+On the fourth unit, KeepTesting's process was still running after those steps. It, the test app
+and the burn-in video player were then turned off together, with one 30-second wait and one reboot
+(not one at a time):
+
+```sh
+adb shell pm uninstall -k --user 0 com.clock.pt1.keeptesting   # factory stress tester, PERSISTENT
+adb shell pm disable-user --user 0 com.yhk.devicenewtest        # factory test app
+adb shell pm disable-user --user 0 com.yhk.rabbit.yhkages       # burn-in video player
+# undo: adb shell cmd package install-existing com.clock.pt1.keeptesting; adb shell pm enable <package>
+```
+
+After the reboot the kiosk was Home and in front, the navigation service was bound, the crash log
+was empty, and no KeepTesting process ran. The test app's way in is the password box in AiMOR, which
+is already disabled by then, so this doesn't change the way back below.
 
 ## The way back without AiMOR
 
@@ -278,8 +307,25 @@ HQ's rebind and the background manager, not a vendor app.
 When the buttons are missing, `adb shell am start -n com.wesbos.homehq/.MainActivity` brings the
 dashboard back from Android Settings.
 
+## Network traffic
+
+On the fourth unit, with all the vendor apps above off and the kiosk as Home, the frame joined a
+Wi-Fi network whose router first blocked its internet access and logged each attempt, then allowed
+it. Host names are from the router's DNS records; the process is from logcat or `ps` where named.
+
+| Host | What it is |
+| --- | --- |
+| `www.google.cn` (HTTP and HTTPS) | Android's network validation, `/generate_204`. This build uses google.cn for both probes (`dumpsys network_stack`) |
+| `www.googleapis.com` | `com.android.rkpdapp`, Android's remote key provisioning (logcat tag `RkpdWidevine`). About 290 blocked attempts in the first three minutes |
+| `pool.ntp.org` | Network time |
+| The network's DNS server on TCP 853, `*-dnsotls-ds.metric.gstatic.com` | Android's private DNS (DNS-over-TLS) check |
+| `connectivitycheck.gstatic.com` | Guess: the kiosk's captive-portal check (`PORTAL_PROBE`), since Android's own probes use google.cn |
+| `home-dashboard.wesbos.workers.dev`, `fonts.googleapis.com`, `fonts.gstatic.com`, `picsum.photos` | The hosted demo |
+
+In the roughly ten minutes watched, nothing went to `imsconnect.efercro.com` or any other vendor
+host. With internet allowed, the hosted demo loaded over Wi-Fi with its fonts and photos.
+
 ## Not tested
 
-- The hosted dashboard over Wi-Fi.
 - Network ADB, root, factory reset, OTA behavior, and whether the USB-C port does host mode.
 - Exactly how many taps on **Model** open the password box.
