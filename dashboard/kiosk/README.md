@@ -331,7 +331,10 @@ methods with Android fakes. Neither proves Android service binding, real gesture
 WebView implementation behavior or reboot behavior.
 
 Use JDK 17, Android build-tools 34.0.0, and platform 34. On Ubuntu 24.04, the apt packages listed
-at the top of `build.sh` install all three, with `ANDROID_HOME=/usr/lib/android-sdk`. From `dashboard/`:
+at the top of `build.sh` install all three, with `ANDROID_HOME=/usr/lib/android-sdk`. With JDK 21
+or later, d8 from build-tools 34 stops with a `NullPointerException` on `MainActivity$1.class`
+(seen with JDK 21 and 22 on Windows); use JDK 17, or set `BUILD_TOOLS` to build-tools 35 or later,
+which both build scripts honor. From `dashboard/`:
 
 ```sh
 ANDROID_HOME=/path/to/android-sdk bash kiosk/build.sh
