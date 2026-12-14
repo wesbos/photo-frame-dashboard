@@ -29,6 +29,8 @@ This unit was set up as an **[ImmichFrame](https://immichframe.dev)** photo disp
 
 (— = not recorded on that page.) The boot, recovery and kernel hashes differ from both Rollei units, so this is a different, newer build of the same `ZhiHeXing_1001` board line.
 
+**Exterior:** compared only against the Rollei Smart Frame WiFi 100's **product photos**, not a unit in hand and not a teardown, the Sencor SDF1092 looks physically identical. Together with the shared board ID, `adb_keys` and layout, it's probably the same Harmony/ZhiHeXing frame sold under two brands (see Guesses).
+
 `scripts/biuframe-setup.sh` wasn't run. Its profile detection only accepts the BIUFRAME and Akimart fingerprints, so it would stop with `unrecognized build fingerprint`, as it does on the Rollei and the Runxion. Its checks were done by hand instead (below).
 
 ## Observations
@@ -176,6 +178,7 @@ Shell notes:
 
 ## Guesses, not confirmed
 
+- The Sencor SDF1092 and the Rollei Smart Frame WiFi 100 are probably the same product under two brands: same exterior in product photos, same `F6010T_ZhiHeXing_1001` board ID. Internals weren't compared beyond firmware, partitions and `adb_keys`.
 - Harmony / ZhiHeXing seems to build the same `F6010T` board for several brands (Rollei, Sencor), with `_1001` and `_1010` marking board revisions, as the Rollei WiFi 100 page notes. Adups' `chiptrip3126` tag and the Veidoo's `ChipTrip` suggest the same vendor chain. Partition tables were only compared at the `userdata` start.
 - `adbd` probably ships with key checking compiled out. That's inferred from a connection with no matching key and no possible prompt, matching the Rollei's observation, but it hasn't been confirmed in the binary.
 - `biuframe-setup.sh` would probably work after adding this fingerprint as a profile, but that wasn't tried.
