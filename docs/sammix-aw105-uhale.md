@@ -88,10 +88,15 @@ observed traffic is not proof that all unwanted firmware behavior is gone.
 The issue's write snippet is **not an upstream-approved procedure**. It does not implement the
 repo's full verified-backup checks, automatic compare-before-write, on-device payload hash check,
 readback comparison and guarded undo. It also stages a root-consumed file in shell-writable
-`/data/local/tmp`. We have not added that writer or its generator to the setup tools. A future
-implementation must address these checks, preserve file metadata and read-only remounts on
-failure, and prove recovery access before touching SystemUI. Clearing its data also discards
-state; it is not fully reversed by restoring the library alone.
+`/data/local/tmp`. Clearing SystemUI's data also discards state; it is not fully reversed by
+restoring the library alone.
+
+The [loader cleanup guide](uhale-systemui-loader-cleanup.md) adds a writer with those checks
+([`scripts/uhale-loader-cleanup/`](../scripts/uhale-loader-cleanup/)): compare-before-write,
+payload and readback hashes, metadata checks, a root-only staging folder, an undo with the same
+guards and an optional boot guard. This AW105 library's hash is in its identity table. Earlier
+versions of those scripts were used end to end on one Uhale PF103, whose loader is `libeasy.so`
+on different firmware. The writer has not been run on an AW105.
 
 Keep external containment in place while investigating. A factory reset or reflash of the same
 affected firmware can leave or restore the loader. Returning or retiring a suspect frame is an

@@ -4,7 +4,9 @@
 three Sammix AW105 units with the same `si006asb` product but different firmware. This guide's
 disabled-app list includes the same payload package names. Disabling them does not establish
 that their source is removed. This SI006 build has not been checked for that loader; keep a
-suspected frame isolated and use the report's read-only checks. Do not disable SystemUI.
+suspected frame isolated and use the report's read-only checks. Do not disable SystemUI. A Uhale
+PF103 (`W25.21.2-15`) had the same loader as `libeasy.so`; its
+[cleanup guide](uhale-systemui-loader-cleanup.md) lists the known library hashes.
 
 One 10.1-inch Uhale frame tested on Linux on 2026-10-11. **Root USB ADB, a verified
 firmware backup, WebView 106, and the repo's dashboard are working.** Our locally
@@ -298,7 +300,9 @@ local kiosk features. WebView remote debugging is off for ordinary launches.
   sensitive accounts or exposure to untrusted networks.
 - Firefox and WebView versions are chosen for compatibility, not current browser
   security support. They do not make this an up-to-date Android device.
-- The watchdog reboot's cause and an offline firmware restore path remain untested.
+- The watchdog reboot's cause and an offline firmware restore path remain untested. A factory
+  reset through Spreadtrum download mode on a PF103 (same board) is
+  [recorded here](sp7731g-download-mode-recovery.md).
 - A reusable, parameterized initial ADB key-import helper would improve the guide.
 
 Raw diagnostics, photos, keys, dumps, and vendor APKs are kept privately and
