@@ -417,6 +417,26 @@ properties and the adbd restart, followed by a host-side `su 0 id`
 reaching uid 0. That unit already carried an authorized lab ADB
 baseline, so a clean, never-authorized device is not yet recorded.
 
+A second unit (macOS host) on the same build
+(`RK3326_8.1_AY_FRAMEO_202605131837`, fingerprint
+`rockchip/rk3326_evb/rk3326_evb:8.1.0/OC/183608:user/release-keys`,
+Frameo 1.30.19 / versionCode 69880) had no usable owner or lab key: its
+stock `/data/misc/adb/adb_keys` held only the malformed vendor
+`,QAAAA…` line. `adb_setup` stopped at `ERROR: invalid current key
+snapshot`; with malformed-only baseline handling (proposed in
+[#342](https://github.com/wesbos/photo-frame-dashboard/pull/342) and
+[#343](https://github.com/wesbos/photo-frame-dashboard/pull/343)), the
+card ran to completion: owner key installed, both ports set to 5555,
+`adbd` restarted, `adb shell id` uid 2000 and `su 0 id` uid 0
+(`ro.secure` and `ro.adb.secure` stayed `1`). After the run the malformed
+vendor line had been appended again beside the owner key, so the vendor
+task re-adds it. A fresh unauthorized host key stayed `unauthorized` and
+shell was refused until the frame's on-screen approval prompt was
+accepted; approval appended that key too. `connect.sh` also needed a fix:
+adb's `-L` listener accepts only `localhost` (or `::1`) in a `tcp:` spec
+and rejects a literal `127.0.0.1` host as an unsupported listen host; it
+now listens on `tcp:PORT` (tested with adb 36.0.0 and 36.0.2).
+
 ## Test plan and status
 
 The original macOS report confirmed a written/read-back boot image,
