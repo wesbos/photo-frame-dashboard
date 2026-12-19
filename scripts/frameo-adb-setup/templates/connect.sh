@@ -54,7 +54,7 @@ try:
             env.pop(name, None)
         env["HOME"] = str(home)
         env["ADB_VENDOR_KEYS"] = str(private)
-        env["ADB_SERVER_SOCKET"] = f"tcp:127.0.0.1:{port}"
+        env["ADB_SERVER_SOCKET"] = f"tcp:{port}"
         log = (home / "server.log").open("wb")
         process = subprocess.Popen(["adb", "-L", env["ADB_SERVER_SOCKET"], "nodaemon", "server"],
                                    env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
