@@ -241,3 +241,78 @@ button and showed a fresh `uptime`, i.e. reboots, not sleep. Cables were
 untouched for the later events. No crash log was found in pstore/last_kmsg.
 This does not block the route above, but a unit that reboots on its own
 should be watched before being relied on.
+
+## Fourth unit: Android model `M15R4`, WebView 61 (macOS, 2026-12-21)
+
+Same About name and brand as the units above, but a different Android model name and an older
+WebView. Bought from [Amazon US B0DTQ4LLDJ](https://www.amazon.com/dp/B0DTQ4LLDJ). Host: Apple
+silicon Mac, platform-tools 37.0.3. Observations from one unit; identifiers are omitted.
+
+| Item | Observed value |
+| --- | --- |
+| About model / Android model | `DPF Frame 157` / `M15R4` (`ro.product.brand` `Pastigio`) |
+| Firmware | `FrameO.DP105F.v2025052119` |
+| Fingerprint | `rockchip/rk3326_32bit/rk3326_32bit:8.1.0/OC/195458:user/release-keys` |
+| SoC / Android / patch | Rockchip RK3326 / 8.1.0 / 2020-11-05 |
+| RAM / display | about 1 GB / 1920x1080, 170 dpi |
+| WebView as shipped | `com.android.webview` **61.0.3163.98** at `/system/app/webview` (APK plus `oat/arm` odex/vdex) |
+| Storage | `mmcblk2`, 61,194,240 x 512-byte sectors; userdata starts at sector 5612544 (same layout as above) |
+| USB IDs | ADB `2211:0006`, product `M15R4` |
+| SELinux / boot | Permissive, `ro.boot.veritymode=enforcing`, `ro.boot.flash.locked=1` |
+| Frameo | system copy v1.25.7 at `/system/priv-app/DP_Frameo`; v1.33.3 after joining the beta |
+| Root | Shipped `su -c` returns uid 0 with no prompt |
+
+### ADB
+
+- Frameo v1.25.7 had no ADB entry. Joining **Settings -> About -> Beta Program** updated Frameo to
+  v1.33.3, which added **ADB access** to the same About page.
+- With ADB access on, nothing enumerated (no device at all in `ioreg -p IOUSB`) for a long time.
+  The cause was the cables: two USB-A to USB-C cables were **charge-only**. A Samsung tablet on the
+  same cables charged but did not enumerate either; on a known data cable it enumerated at once.
+  Test a cable on a phone or tablet before concluding that a frame's USB-C port has no data.
+- Working setup: wall power connected, a **USB-A to USB-C data cable** in the frame's USB-C port, its
+  USB-A end in a USB-C to USB-A adapter on the Mac. A USB-C to USB-C data cable never enumerated, as on
+  the other units. Bus power alone (no wall power) did not enumerate either.
+- Turning ADB access off and on with the cable in gave `device` straight away: no `unauthorized`
+  state, no prompt and no key injection.
+- After every reboot, ADB came back only after unplugging and replugging the cable at the frame end.
+- `persist.sys.usb.config=adb`. USB ADB kept working after Frameo was disabled (unlike
+  [`SSA_Frame_20260721`](akimart-zn-dp1002.md)).
+
+### WebView 106 in place of the stock WebView 61
+
+On WebView 61, a Vite-built dashboard stayed blank (`Uncaught SyntaxError: Unexpected token ?` from
+optional chaining). `dumpsys webviewupdate` lists only `com.android.webview`, so the WebView had to be
+replaced in `/system`, as on the [FRAME156 third unit](pastigio-frame156.md#webview-138-in-place-of-the-vendor-webview-106)
+and [Uhale RAM_S101](uhale-ram-s101.md#webview-106-in-place-of-the-stock-webview-61).
+
+1. Backed up sectors 0-5,612,543 with the base64 method from the
+   [FRAME156 fourth unit](pastigio-frame156.md#backup-of-everything-before-userdata-verified):
+   exact byte count (2,873,622,528), gzip test, and a SHA-256 on the host that matched
+   `su -c 'dd ... | sha256sum'` on the frame.
+2. Pulled `/system/app/webview` with `adb pull` and compared each file's MD5 with `md5sum` on the frame.
+   A `tar` streamed through `su` with `adb exec-out` came out larger than its contents and failed
+   `tar -t` on the host (`Damaged tar archive`), so don't use that route for binary files on this firmware.
+3. Used the pinned LineageOS WebView 106.0.5249.126 ARM APK (SHA-256
+   `e2edc1f89ec1608b169da9e7ffc037190b70c7825f0be29694f4cae719980580`, see
+   [allwinner-a33-pf1007l.md](allwinner-a33-pf1007l.md#5-install-a-launcher-and-optional-firefox-fallback)),
+   extracted its three `lib/armeabi-v7a/*.so` files, and staged the APK and `lib/arm/` under
+   `/data/local/tmp` with an MD5 check.
+4. A root script refused existing `/system/homehq-new-webview` or `/system/homehq-stock-webview`,
+   checked the staged MD5s, remounted `/system` read-write, built the new tree (root:root, 0755/0644,
+   `u:object_r:system_file:s0`), checked it, moved the stock tree to `/system/homehq-stock-webview`,
+   moved the new tree into `/system/app/webview`, checked it again, ran `sync` and remounted read-only.
+   This firmware has no `awk`; use `sed` in on-device scripts.
+5. After `adb reboot`: `dumpsys webviewupdate` reported `com.android.webview, 106.0.5249.126`, logcat
+   had no `dlopen` errors, and the dashboard rendered.
+
+Undo: remount `/system` read-write, move `/system/app/webview` aside, move
+`/system/homehq-stock-webview` back to `/system/app/webview`, remount read-only and reboot.
+
+### Kiosk and Frameo
+
+Home HQ was set as Home with `cmd package set-home-activity`. After confirming the two-finger hold
+reached Android Settings, `net.frameo.frame`, `com.muxintu.app.mxota` and
+`android.rockchip.update.service` were disabled with `pm disable-user --user 0`. All three showed
+`enabled="3"` in `package-restrictions.xml` about 10 seconds later. After a reboot they stayed disabled
+and not running, and the kiosk was in front. Frameo's boot splash still shows briefly before the kiosk.
