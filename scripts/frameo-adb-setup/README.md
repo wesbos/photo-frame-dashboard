@@ -220,6 +220,7 @@ adbd restart.
 | Frame | Firmware | Frameo app | Status |
 | --- | --- | --- | --- |
 | Frameo 159K (RK3326) | Android 8.1 | 1.30.19 (versionCode 69880) | verified on hardware |
+| SOMY M10R5 (rk312x) | Android 6.0.1 | 1.33.3 (versionCode 82111) | verified on hardware with `--version-code 99999999` and the malformed-key fix from #342 or #343 ([notes](../../docs/somy-m10r5-rk312x.md)) |
 
 Other Frameo releases that retain the same manufacturer update task are
 expected to work with an adjusted `--version-code`. Reports — success or
