@@ -129,7 +129,8 @@ then reboot.
 Not used: `setprop sys.cts_gts.status true` at every boot also stops the killing, but it turns off all
 of Rockchip's low-RAM tweaks, which seemed unwise with 512 MB.
 
-Not checked: whether other low-RAM RK3126 frames ship the same patch. To check, run
+The [SOMY M10R5 rk312x](somy-m10r5-rk312x.md#low-ram-mode-kills-the-kiosk) ships the same patch, and the same
+filter edit fixed it. Not checked: other low-RAM RK3126 frames. To check, run
 `adb shell getprop ro.config.low_ram`, then switch away from any app and look for
 `user request after error` in `adb logcat -b events -d`.
 

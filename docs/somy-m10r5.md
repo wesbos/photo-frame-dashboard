@@ -5,6 +5,9 @@ from guesses. The serial, MAC addresses, eMMC CID and whole-disk hashes are left
 M10R5, on a later firmware, is reported in
 [#177](https://github.com/wesbos/photo-frame-dashboard/issues/177).
 
+A Rockchip rk312x frame is also sold as the SOMY M10R5. It's a different board and build, see
+[somy-m10r5-rk312x.md](somy-m10r5-rk312x.md).
+
 This is a record, not a procedure. The backup, key edit and write used one-off local tools that
 aren't in this repo, and the write ranges only fit this unit. The repo's nearest writer is
 [`data-patch-prepare.py`](../scripts/a33-uboot/data-patch-prepare.py), described in
