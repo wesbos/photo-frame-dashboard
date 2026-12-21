@@ -30,6 +30,7 @@ main() {
   # Removing the auto-run config changes the card, not the device.
   rm -f "$d/Frameo_utilities/frameo_utilities.config" || fail 'cannot remove auto-run config'
   [ ! -e "$d/Frameo_utilities/frameo_utilities.config" ] || fail 'auto-run config still exists'
+  choose_base64_tool || fail 'no working base64 tool'
   validate_keys "$d/adbkey" supplied || fail 'invalid supplied public key'
   [ -L "$keys" ] && fail 'active key path is a symlink'
   if [ ! -e "$keys" ]; then
@@ -158,6 +159,46 @@ main() {
 
 fail() { echo "ERROR: $*"; exit 1; }
 
+# base64 on the frame may be a standalone command, toybox, or busybox. Some
+# Android 6 frames have no base64 command at all, only "toybox base64". Probe
+# for one that round-trips before relying on it. choose_base64_tool sets
+# base64_tool.
+base64_decode() {
+  case "$base64_tool" in
+    standalone) base64 -d ;;
+    toybox) toybox base64 -d ;;
+    busybox) busybox base64 -d ;;
+    *) return 1 ;;
+  esac
+}
+
+base64_encode() {
+  case "$base64_tool" in
+    standalone) base64 "$1" ;;
+    toybox) toybox base64 "$1" ;;
+    busybox) busybox base64 "$1" ;;
+    *) return 1 ;;
+  esac
+}
+
+choose_base64_tool() {
+  for base64_tool in standalone toybox busybox; do
+    case "$base64_tool" in
+      standalone) command -v base64 >/dev/null 2>&1 || continue ;;
+      toybox) command -v toybox >/dev/null 2>&1 || continue ;;
+      busybox) command -v busybox >/dev/null 2>&1 || continue ;;
+    esac
+    if printf '%s\n' 'aGk=' | base64_decode > "$attempt/base64.selftest" 2> "$attempt/base64.stderr"; then
+      if [ "$(cat "$attempt/base64.selftest")" = hi ]; then
+        echo "Base64 implementation: $base64_tool"
+        return 0
+      fi
+    fi
+  done
+  [ ! -s "$attempt/base64.stderr" ] || cat "$attempt/base64.stderr"
+  return 1
+}
+
 # Android toybox stat -c, ls -Zd, base64 -d, od, cmp, mktemp and chcon.
 # Fail closed when metadata/context cannot be read or reproduced.
 get_label() {
@@ -197,7 +238,7 @@ validate_keys() {
     [ "${#key_blob}" = 700 ] || return 1
     case "$key_blob" in QAAAA*=) ;; *) return 1 ;; esac
     case "$key_blob" in *[!A-Za-z0-9+/=]*) return 1 ;; esac
-    printf '%s\n' "$key_blob" | base64 -d > "$attempt/key.decode" 2>/dev/null || return 1
+    printf '%s\n' "$key_blob" | base64_decode > "$attempt/key.decode" 2>/dev/null || return 1
     decoded_bytes=$(od -An -v -tu1 "$attempt/key.decode") || return 1
     # Split whitespace-delimited fields; set -f disables pathname expansion.
     # shellcheck disable=SC2086
@@ -206,7 +247,7 @@ validate_keys() {
     [ "$1 $2 $3 $4" = '64 0 0 0' ] || return 1
     shift 520
     case "$1 $2 $3 $4" in '1 0 1 0'|'3 0 0 0') ;; *) return 1 ;; esac
-    canonical=$(base64 "$attempt/key.decode" | tr -d '\n') || return 1
+    canonical=$(base64_encode "$attempt/key.decode" | tr -d '\n') || return 1
     [ "$canonical" = "$key_blob" ] || return 1
     valid_keys=$((valid_keys + 1))
   done < "$1"
