@@ -29,6 +29,7 @@ import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -67,6 +68,12 @@ import java.util.Map;
  * - Or keep the vendor Home app and open the kiosk after boot (--ez boot false undoes it; Android 10+
  *   also needs: adb shell appops set com.wesbos.homehq SYSTEM_ALERT_WINDOW allow):
  *     adb shell am start -n com.wesbos.homehq/.MainActivity --ez boot true
+ * - Cloudflare Access: give the frame its service token (kept in the app's private settings, never
+ *   logged). It is sent with page loads of the saved address's host only, over https. Empty
+ *   values remove it:
+ *     adb shell am start -n com.wesbos.homehq/.MainActivity --es access_id <id> --es access_secret <secret>
+ *   Access then sets its sign-in cookie, which covers the page's own requests. The page calls
+ *   HomeHQ.reload() to load the saved address again with the token (js/updates.js).
  * - Wi-Fi with a sign-in page (captive portal): when the dashboard can't load on Wi-Fi, the kiosk
  *   checks for one and shows it, so the terms can be accepted; then it returns to the dashboard.
  */
@@ -77,6 +84,7 @@ public class MainActivity extends Activity {
   static final String PREF_URL = "url";
   static final String PREF_MENU_BUTTON = "menu_button";
   static final String PREF_BOOTANIM_EXIT = "bootanim_exit";
+  static final String PREF_ACCESS_ID = "access_id", PREF_ACCESS_SECRET = "access_secret";
   static final long EXIT_HOLD_MS = 1500;
   static final int CANCEL_POINTER_IDS = 10; // touch ids 0-9
   static final long RETRY_MS = 5000;
@@ -177,7 +185,7 @@ public class MainActivity extends Activity {
                 if (which == 0) openLauncher();
                 else if (which == 1) startActivity(new Intent(Settings.ACTION_SETTINGS));
                 else if (which == 2) openWifiSettings();
-                else web.reload();
+                else load(savedUrl()); // not web.reload(): a load sends the Access token
               })
           .setNegativeButton("Back to dashboard", null).show();
     }
@@ -190,6 +198,7 @@ public class MainActivity extends Activity {
     applyHomeFlag(getIntent());
     applyBootanimFlag(getIntent());
     applyBootFlag(getIntent());
+    applyAccessToken(getIntent());
     keepNavigationEnabled();
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         | WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -200,6 +209,7 @@ public class MainActivity extends Activity {
     s.setDomStorageEnabled(true);
     s.setUseWideViewPort(true);
     s.setMediaPlaybackRequiresUserGesture(false);
+    web.addJavascriptInterface(new Bridge(), "HomeHQ");
     // Keep navigation inside the kiosk. When the kiosk starts at boot before Wi-Fi is up, the
     // first load fails and would stay on the error page, so retry failed main-frame loads.
     // The offline screen covers WebView's error page until a load succeeds.
@@ -374,6 +384,7 @@ public class MainActivity extends Activity {
     applyBootFlag(intent);
     applyMenuButtonFlag(intent);
     applyBootanimFlag(intent);
+    applyAccessToken(intent);
     String url = urlFrom(intent);
     if (url != null) {
       closePortal();
@@ -426,7 +437,45 @@ public class MainActivity extends Activity {
   // page here too.
   private void load(String url) {
     mainUrl = url;
-    web.loadUrl(url);
+    Map<String, String> token = accessHeaders(url);
+    if (token == null) web.loadUrl(url);
+    else web.loadUrl(url, token);
+  }
+
+  /** The Access token headers, only for https on the saved dashboard's host (never a portal or other site). */
+  private Map<String, String> accessHeaders(String url) {
+    android.content.SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+    String id = p.getString(PREF_ACCESS_ID, ""), secret = p.getString(PREF_ACCESS_SECRET, "");
+    if (id.isEmpty() || secret.isEmpty() || url == null) return null;
+    Uri u = Uri.parse(url);
+    String home = Uri.parse(savedUrl()).getHost();
+    if (u.getHost() == null || !u.getHost().equalsIgnoreCase(home) || !"https".equalsIgnoreCase(u.getScheme())) return null;
+    Map<String, String> h = new HashMap<>();
+    h.put("CF-Access-Client-Id", id);
+    h.put("CF-Access-Client-Secret", secret);
+    return h;
+  }
+
+  /** Saves or clears the Access token from the access_id + access_secret extras. Never logs them. */
+  private void applyAccessToken(Intent intent) {
+    if (intent == null || !intent.hasExtra(PREF_ACCESS_ID) || !intent.hasExtra(PREF_ACCESS_SECRET)) return;
+    String id = intent.getStringExtra(PREF_ACCESS_ID), secret = intent.getStringExtra(PREF_ACCESS_SECRET);
+    id = id == null ? "" : id.trim();
+    secret = secret == null ? "" : secret.trim();
+    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+        .putString(PREF_ACCESS_ID, id).putString(PREF_ACCESS_SECRET, secret).apply();
+    Log.i(TAG, "Access token " + (id.isEmpty() ? "removed" : "saved"));
+    if (web != null && intent.getStringExtra(PREF_URL) == null) load(savedUrl());
+  }
+
+  /** For the page: window.HomeHQ.reload() loads the saved address again, with the token. */
+  final class Bridge {
+    @JavascriptInterface
+    public void reload() {
+      handler.post(() -> {
+        if (!portalMode && !isDestroyed()) load(savedUrl());
+      });
+    }
   }
 
   private String savedUrl() {

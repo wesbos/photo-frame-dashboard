@@ -193,6 +193,11 @@ export default {
     if (!url.pathname.startsWith(prefix + '/')) return new Response('Not found', { status: 404 });
 
     const rest = url.pathname.slice(prefix.length) || '/';
+    // Which deploy is live: the page reloads itself when this changes (js/updates.js).
+    if (rest === '/version') {
+      const id = (env.CF_VERSION_METADATA && env.CF_VERSION_METADATA.id) || 'dev';
+      return withHeaders(new Response(JSON.stringify({ id }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }));
+    }
     if (rest === '/calendar') return withHeaders(await calendar(env, ctx));
     if (rest === '/meals') return withHeaders(await meals(env));
     if (rest === '/photos') return withHeaders(await photos(env, ctx));

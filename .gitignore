@@ -23,3 +23,6 @@ scripts/si006-webview-overlay/build/
 
 # Locally compiled MI86 app_process helper; source only is published.
 /mi86-home-build/
+
+# Private words the pre-push check refuses (dashboard/tools/pre-push).
+/.private-words

@@ -9,6 +9,7 @@ import './app.js';
 import './theme.js';
 import './settings.js';
 import './system.js';
+import './updates.js';
 import './weather.js';
 import './mealplan.js';
 import './album.js';

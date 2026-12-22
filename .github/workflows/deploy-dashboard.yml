@@ -1,0 +1,60 @@
+# Deploys the Home HQ dashboard (dashboard/) to Cloudflare on every push to main that changes it.
+# The frame notices the new deploy within 5 minutes and reloads once nobody is touching it.
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN   token with the "Edit Cloudflare Workers" template, this account only
+#   CLOUDFLARE_ACCOUNT_ID  the account id (Workers & Pages overview, right-hand side)
+#   FAMILY_JSON            the whole of dashboard/public/family.json (git-ignored, so it lives here)
+# Worker secrets (ACCESS_KEY, CALENDAR_FEEDS, …) stay on Cloudflare; this workflow never sees them.
+name: Deploy dashboard
+
+on:
+  push:
+    branches: [main]
+    paths: ['dashboard/**', '.github/workflows/deploy-dashboard.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dashboard
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Only in the fork that holds the secrets, never in someone else's copy of it.
+    if: github.repository_owner != 'wesbos'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - run: npm ci
+
+      - name: Write family.json from the FAMILY_JSON secret
+        env:
+          FAMILY_JSON: ${{ secrets.FAMILY_JSON }}
+        run: |
+          node -e '
+            const s = process.env.FAMILY_JSON || "";
+            if (!s.trim()) { console.error("FAMILY_JSON secret is missing"); process.exit(1); }
+            JSON.parse(s); // fail here, not on the frame, if it is not valid JSON
+            require("fs").writeFileSync("public/family.json", s);
+          '
+
+      - run: npm run build
+
+      - name: Deploy to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --message "${GITHUB_SHA::7} ${GITHUB_REF_NAME}"

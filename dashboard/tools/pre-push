@@ -1,0 +1,56 @@
+#!/bin/sh
+# Refuses a push if any commit being pushed contains a secret or a private detail.
+# Install once per clone:   cp dashboard/tools/pre-push .git/hooks/pre-push
+#
+# It checks every new commit's changes, message, author and committer against:
+#   - the contents of the git-ignored secret files (dashboard/.access-key, .plan-token,
+#     .google-maps-key, .photo-albums, .dev-worker), so a leaked key is caught without listing it;
+#   - .private-words at the repo root (git-ignored): one word or phrase per line, such as names,
+#     street names and stop numbers; lines starting with # are skipped;
+#   - common key shapes (Google API keys, GitHub tokens, private keys);
+#   - author or committer emails that aren't a GitHub no-reply address.
+# Matches are reported by commit only, so the terminal doesn't show the secret.
+
+root=$(git rev-parse --show-toplevel) || exit 1
+zero=0000000000000000000000000000000000000000
+pat=$(mktemp) || exit 1
+trap 'rm -f "$pat"' EXIT
+
+[ -f "$root/.private-words" ] && grep -v '^[[:space:]]*#' "$root/.private-words" | grep -v '^[[:space:]]*$' >> "$pat"
+for f in .access-key .plan-token .google-maps-key .photo-albums .dev-worker; do
+  [ -f "$root/dashboard/$f" ] && tr -s ' \t\r' '\n\n\n' < "$root/dashboard/$f" | awk 'length($0) >= 8' >> "$pat"
+done
+if [ ! -s "$pat" ]; then
+  echo "pre-push: no .private-words or secret files found; only key shapes and emails are checked." >&2
+fi
+
+bad=0
+while read -r lref lsha rref rsha; do
+  rsha=$(printf '%s' "$rsha" | tr -d '\r')
+  [ "$lsha" = "$zero" ] && continue
+  if [ "$rsha" = "$zero" ]; then
+    commits=$(git rev-list "$lsha" --not --remotes) || { echo "pre-push: can't list commits; blocked" >&2; exit 1; }
+  else
+    commits=$(git rev-list "$rsha..$lsha") || { echo "pre-push: can't list commits; blocked" >&2; exit 1; }
+  fi
+  for c in $commits; do
+    text=$(git show --format='%an <%ae>%n%cn <%ce>%n%B' "$c")
+    hit=""
+    # awk, not grep -iF -f: Git for Windows' grep aborts on that combination.
+    if [ -s "$pat" ] && printf '%s\n' "$text" | awk '
+        NR == FNR { sub(/\r$/, ""); if (length($0)) p[++n] = tolower($0); next }
+        { l = tolower($0); for (i = 1; i <= n; i++) if (index(l, p[i])) { found = 1; exit } }
+        END { exit found ? 0 : 1 }' "$pat" -; then hit="a private word or secret"; fi
+    if printf '%s\n' "$text" | grep -qE 'AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[0-9A-Za-z]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY'; then hit="${hit:+$hit, }a key"; fi
+    for e in $(git show -s --format='%ae %ce' "$c"); do
+      case "$e" in *@users.noreply.github.com) ;; *) hit="${hit:+$hit, }a non-noreply email";; esac
+    done
+    if [ -n "$hit" ]; then
+      echo "pre-push: blocked: commit $(git rev-parse --short "$c") has $hit" >&2
+      bad=1
+    fi
+  done
+done
+
+[ "$bad" = 0 ] || { echo "pre-push: nothing was pushed. Fix the commits (or, if a match is a false alarm, edit .private-words)." >&2; exit 1; }
+exit 0

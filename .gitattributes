@@ -15,3 +15,4 @@ Dockerfile    text eol=lf
 scripts/biuframe-su.d-50zram text eol=lf
 *.jpg binary
 *.png binary
+dashboard/tools/pre-push text eol=lf

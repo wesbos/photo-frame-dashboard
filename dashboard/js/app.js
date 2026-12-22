@@ -372,6 +372,7 @@
     }
   }
   App.resetIdle = function () { idleSec = 0; };
+  App.idleSeconds = function () { return idleSec; };
 
   // ------------------------------------------------------------ stage scaling
   // Designed at 1280×800. Screens wider than 16:10 (e.g. 1920×1080 frames) widen the stage to their
@@ -397,7 +398,7 @@
     }
     onIdleTick();
     // Reload once a day at 3:30 AM to clear slow leaks (the frame runs for weeks unattended).
-    if (n.getHours() === 3 && n.getMinutes() === 30 && Date.now() - bootedAt > 36e5) location.reload();
+    if (n.getHours() === 3 && n.getMinutes() === 30 && Date.now() - bootedAt > 36e5) App.hardReload();
   }
   var bootedAt = Date.now();
 
