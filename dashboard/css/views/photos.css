@@ -1,9 +1,13 @@
 /* Slides (shared by Photos, Ambient, Home tile) */
-.slide { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: #1A1917; }
+.slide { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: #1A1917; transition: opacity 1.2s ease; }
+/* Slow pan and zoom on single photos (the "Ken Burns" look); still in pairs and collages */
+@keyframes kb { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.1) translate(var(--dx), var(--dy)); } }
+.slide.is-in .kb:not(.kb--still) img { animation: kb 18s ease-out forwards; }
 .slide img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
 .slide img.is-broken { visibility: hidden; }
 .kb { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: linear-gradient(135deg, #3B3934, #111); }
-.blurfill { display: none; }
+/* Behind a portrait photo: the same photo, blurred and dimmed, filling the screen */
+.blurfill { position: absolute; top: 0; left: 0; width: 100%; height: 100%; filter: blur(30px) brightness(.55); transform: scale(1.15); }
 .slide--fit .fitimg { position: absolute; top: 0; left: 50%; width: auto; height: 100%; transform: translateX(-50%); object-fit: contain; }
 
 .slide--pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #000; }
@@ -19,7 +23,9 @@
   translate: -50% -52%;
 }
 .polaroid-img { width: 660px; height: 470px; overflow: hidden; background: #ddd; }
-.polaroid--p .polaroid-img { width: 420px; height: 560px; }
+/* Portrait: short enough (with frame and caption, tilted) to clear the layout buttons at the top */
+.polaroid--p { translate: -50% -48%; }
+.polaroid--p .polaroid-img { width: 380px; height: 506px; }
 .polaroid figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 16px 6px 20px; color: var(--ink); font-size: 30px; }
 
 .slide--cover::after, .slide--pair::after, .slide--collage::after, .slide--fit::after {
@@ -52,3 +58,6 @@
 .ph-btn--fav { padding: 0 24px 0 20px; }
 .ph-btn--fav.is-on { background: #E4007C; }
 .ph-btn--fav.is-on .i { fill: currentColor; }
+.photos.is-empty .ph-top, .photos.is-empty .ph-bottom, .photos.is-empty .ph-zone { display: none; }
+.ph-empty { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; text-align: center; color: rgba(255, 255, 255, .75); font-size: 34px; }
+.ph-empty small { display: block; margin-top: 10px; font-family: var(--sans); font-size: 18px; color: rgba(255, 255, 255, .5); }

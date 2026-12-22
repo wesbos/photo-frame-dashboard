@@ -72,12 +72,14 @@
   // day is done it shows tomorrow instead.
   var AGENDA_ROWS = 4;
   function agenda() {
-    var now = App.now(), next = App.nextEvent();
-    var list = App.timedOn(now).filter(function (e) { return e.end > now && e !== next; });
+    var now = App.now(), next = App.nextEvent(), bins = App.binsTomorrow();
+    var keep = function (e) { return !App.isBinReminder(e); };
+    var list = App.timedOn(now).filter(function (e) { return e.end > now && e !== next && keep(e); });
     var head = 'Later today', day = now;
-    if (!list.length && !next) { day = App.addDays(App.dayStart(now), 1); list = App.timedOn(day); head = 'Tomorrow'; }
-    var shown = list.slice(0, AGENDA_ROWS), more = list.length - shown.length;
-    return '<div class="label">' + head + '</div>' +
+    if (!list.length && !next) { day = App.addDays(App.dayStart(now), 1); list = App.timedOn(day).filter(keep); head = 'Tomorrow'; }
+    var rows = bins.length ? AGENDA_ROWS - 1 : AGENDA_ROWS;
+    var shown = list.slice(0, rows), more = list.length - shown.length;
+    return binBar(bins) + '<div class="label">' + head + '</div>' +
       (shown.length ? '<div class="h-ag-list" style="' + App.calStyle() + '">' + shown.map(function (e) {
         var cur = e.start <= now;
         return '<button class="h-ag' + (cur ? ' is-now' : '') + '" data-ev="' + e.id + '">' +
@@ -87,6 +89,14 @@
           '</button>';
       }).join('') + '</div>' : '<div class="h-free serif"><i>Nothing else</i> on the calendar</div>') +
       (more > 0 ? '<button class="h-more" data-day="' + (+App.dayStart(day)) + '">+' + more + ' more</button>' : '');
+  }
+
+  // Wednesdays: which bins go out tonight for Thursday's pickup.
+  function binBar(bins) {
+    if (!bins.length) return '';
+    return '<div class="h-bins"><div class="h-bins-l"><b>Bins out tonight</b><span>Pickup tomorrow</span></div>' +
+      bins.map(function (b) { return '<span class="h-bin h-bin--' + b.key + '">' + App.icon('bin', 22) + b.label + '</span>'; }).join('') +
+      '</div>';
   }
 
   // Tonight's dinner, big, with how to reheat it. Today's prep session above it, if any.

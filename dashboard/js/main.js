@@ -9,10 +9,13 @@ import './app.js';
 import './system.js';
 import './weather.js';
 import './mealplan.js';
+import './album.js';
+import './slideshow.js';
 import './views/home.js';
 import './views/calendar.js';
 import './views/meals.js';
 import './views/weather.js';
+import './views/photos.js';
 import './views/ambient.js';
 import './diag.js';
 import './config.js'; // last: loads family.json, then calls App.start()

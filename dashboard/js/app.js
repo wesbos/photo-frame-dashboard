@@ -107,9 +107,35 @@
   };
   App.leaveBy = function (e) { return e.travel ? new Date(+e.start - e.travel * 60000) : e.start; };
   // The next thing someone needs to act on: earliest upcoming "leave by" today.
+  // Bin day. Collection is Thursday; the calendar has 7 PM Wednesday reminders titled "Garbage",
+  // "Recycling" or "Yard Waste Pickup Tomorrow". On Wednesday, Today shows tomorrow's bins all
+  // day, and those reminders stay out of Next up and the agenda (the Calendar still shows them).
+  var BINS = [
+    { key: 'garbage', label: 'Garbage', re: /garbage|trash/i },
+    { key: 'recycling', label: 'Recycling', re: /recycl/i },
+    { key: 'yard', label: 'Yard waste', re: /yard/i }
+  ];
+  App.binOf = function (e) {
+    for (var i = 0; i < BINS.length; i++) if (BINS[i].re.test(e.title || '')) return BINS[i];
+    return null;
+  };
+  function isBinDay(now) { return now.getDay() === 3; } // Wednesday, the night before pickup
+  // Tomorrow's bins, from reminders on Wednesday or pickup events on Thursday. Empty on other days.
+  App.binsTomorrow = function () {
+    var now = App.now();
+    if (!isBinDay(now)) return [];
+    var s = App.dayStart(now), e = App.addDays(s, 2), found = {};
+    App.events().forEach(function (ev) {
+      var b = ev.start < e && ev.end > s && App.binOf(ev);
+      if (b) found[b.key] = b;
+    });
+    return BINS.filter(function (b) { return found[b.key]; });
+  };
+  App.isBinReminder = function (e) { return isBinDay(App.now()) && !!App.binOf(e); };
+
   App.nextEvent = function () {
     var now = App.now();
-    var list = App.timedOn(now).filter(function (e) { return e.start > now; });
+    var list = App.timedOn(now).filter(function (e) { return e.start > now && !App.isBinReminder(e); });
     list.sort(function (a, b) { return App.leaveBy(a) - App.leaveBy(b); });
     return list[0] || null;
   };

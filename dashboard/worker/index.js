@@ -4,6 +4,7 @@
 //   /<key>/            the dashboard (static files from dist/)
 //   /<key>/calendar    live events from your calendar, as JSON
 //   /<key>/meals       the dinner plans around today, as JSON
+//   /<key>/photos      the photos in your Google Photos shared albums, as JSON
 // The meal-planning agent writes plans through /api/meal-plan with its own token (see
 // MEAL-PLAN-API.md). Any other path answers 404.
 //
@@ -11,9 +12,11 @@
 //   ACCESS_KEY       a long random string; part of the dashboard's address
 //   CALENDAR_FEEDS   your calendar's iCalendar (.ics) subscription URL
 //   PLAN_TOKEN       the meal-planning agent's token (write plans; can't open the dashboard)
+//   PHOTO_ALBUMS     Google Photos shared-album links (link sharing on), space-separated
 // Storage: KV namespace MEAL_PLANS, one key per plan: "plan:<weekStart>".
 import { eventsFromIcs } from './calendar.js';
 import { checkPlan } from './plan.js';
+import { albumLinks, fetchAlbum } from './photos.js';
 import SCHEMA from './meal-plan.schema.json';
 
 const MAX_PLAN_BYTES = 256 * 1024;
@@ -100,6 +103,36 @@ async function meals(env) {
   return json({ updated: new Date().toISOString(), today: t, plans });
 }
 
+// /<key>/photos for the frame: the photos in the shared albums, read at most once an hour.
+const PHOTO_CACHE_SECONDS = 3600;
+async function photos(env, ctx) {
+  const cache = caches.default;
+  const cacheKey = new Request('https://home-hq.internal/photos');
+  const hit = await cache.match(cacheKey);
+  if (hit) return hit;
+
+  const links = albumLinks(env.PHOTO_ALBUMS);
+  let list = [], errors = [];
+  if (!links.length) errors.push('PHOTO_ALBUMS secret is not set');
+  const results = await Promise.allSettled(links.map(fetchAlbum));
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled') list = list.concat(r.value);
+    // Report what went wrong and which album (by number), never the link.
+    else errors.push('album ' + (i + 1) + ': ' + String(r.reason && r.reason.message || r.reason).slice(0, 200));
+  });
+  const seen = new Set();
+  list = list.filter((p) => !seen.has(p.id) && seen.add(p.id));
+
+  const body = JSON.stringify({ updated: new Date().toISOString(), photos: list, error: errors.join('; ') || null });
+  const res = new Response(body, {
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + PHOTO_CACHE_SECONDS }
+  });
+  if (list.length && !errors.length) ctx.waitUntil(cache.put(cacheKey, res.clone()));
+  const out = new Response(res.body, res);
+  out.headers.set('Cache-Control', 'no-store');
+  return out;
+}
+
 const CACHE_SECONDS = 300; // ask the calendar provider at most every 5 minutes
 const DAYS_BACK = 7, DAYS_AHEAD = 62;
 
@@ -159,6 +192,7 @@ export default {
     const rest = url.pathname.slice(prefix.length) || '/';
     if (rest === '/calendar') return withHeaders(await calendar(env, ctx));
     if (rest === '/meals') return withHeaders(await meals(env));
+    if (rest === '/photos') return withHeaders(await photos(env, ctx));
 
     const asset = await env.ASSETS.fetch(new Request(new URL(rest + url.search, url.origin), request));
     // index.html must not be cached, so a new deploy shows up at the next reload. The JS/CSS

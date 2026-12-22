@@ -3,23 +3,26 @@
   'use strict';
   var D = window.DATA;
 
+  // Google's image server resizes on request: "=w1440-h900" fits the photo inside that box.
+  // Big is a little larger than the 1280 × 800 screen so the slow pan has room.
   function src(p, big) {
-    var w = p.o === 'p' ? 800 : 1600, h = p.o === 'p' ? 1200 : 1000;
-    if (!big) { w = Math.round(w / 2); h = Math.round(h / 2); }
-    return App.img(p.seed, w, h);
+    var w = p.o === 'p' ? 640 : 1440, h = p.o === 'p' ? 960 : 900;
+    if (!big) { w = Math.round(w / 3); h = Math.round(h / 3); }
+    return p.url + '=w' + w + '-h' + h;
   }
   App.photoSrc = src;
 
-  function parseDate(p) { var a = p.date.split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); }
+  function parseDate(p) { if (!p.date) return null; var a = p.date.split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); }
   App.photoMeta = function (p) {
     var d = parseDate(p), now = App.now();
+    if (!d) return { date: '', monthYear: '', kicker: '', onThisDay: false };
     var years = now.getFullYear() - d.getFullYear();
-    var onThisDay = d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    var onThisDay = years > 0 && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
     var kicker = onThisDay ? years + (years === 1 ? ' year' : ' years') + ' ago today' : (years > 0 ? years + (years === 1 ? ' year ago' : ' years ago') : 'This year');
     return {
       date: App.fmt.month(d) + ' ' + d.getDate() + ', ' + d.getFullYear(),
       monthYear: App.fmt.month(d) + ' ' + d.getFullYear(),
-      kicker: kicker, onThisDay: onThisDay, place: p.place, from: App.person(p.from)
+      kicker: kicker, onThisDay: onThisDay
     };
   };
 
@@ -30,8 +33,9 @@
 
   function caption(ps, size) {
     var m = App.photoMeta(ps[0]);
+    if (!m.date) return '';
     return '<div class="cap cap--' + (size || 'l') + '">' +
-      '<div class="cap-kicker">' + (m.onThisDay ? '<b>On this day</b> · ' : '') + m.kicker + ' · ' + App.esc(m.place) + '</div>' +
+      '<div class="cap-kicker">' + (m.onThisDay ? '<b>On this day</b> · ' : '') + m.kicker + '</div>' +
       '<div class="cap-date serif">' + (ps.length > 1 ? m.monthYear : m.date) + '</div>' +
       '</div>';
   }
@@ -59,7 +63,7 @@
       var p = ps[0], m = App.photoMeta(p), rot = (Math.random() * 5 - 2.5).toFixed(1);
       return '<div class="slide slide--polaroid"><img class="blurfill" src="' + src(p) + '" alt="">' +
         '<figure class="polaroid polaroid--' + p.o + '" style="transform:rotate(' + rot + 'deg)"><div class="polaroid-img"><img src="' + src(p, true) + '" alt=""></div>' +
-        '<figcaption class="serif"><i>' + App.esc(m.place) + ', ' + m.monthYear + '</i></figcaption></figure></div>';
+        '<figcaption class="serif"><i>' + (m.date || '&nbsp;') + '</i></figcaption></figure></div>';
     }
   };
 
@@ -95,8 +99,8 @@
       return self.take(pred) || D.photos.filter(function (x) { return x !== first && pred(x); })[0];
     }
     if (layout === 'auto') {
-      if (first.o === 'p') layout = D.photos.some(function (x) { return x !== first && x.tag === first.tag; }) ? 'pair' : 'polaroid';
-      else layout = n % 5 === 3 ? 'collage' : n % 5 === 4 ? 'polaroid' : 'cover';
+      if (first.o === 'p') layout = D.photos.some(function (x) { return x !== first && x.o === 'p'; }) ? (n % 3 === 2 ? 'polaroid' : 'pair') : 'polaroid';
+      else layout = n % 5 === 3 && D.photos.length >= 3 ? 'collage' : n % 5 === 4 ? 'polaroid' : 'cover';
     }
     var ps = [first];
     if (layout === 'pair') {

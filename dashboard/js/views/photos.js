@@ -8,7 +8,6 @@
     var s = V.show && V.show.current, on = s && s.photos[0].fav;
     var b = V.el.querySelector('[data-fav]');
     b.classList.toggle('is-on', !!on);
-    b.querySelector('span').textContent = on ? 'Favourite' : 'Favourite';
   }
 
   App.register('photos', {
@@ -43,15 +42,33 @@
           if (t.hasAttribute('data-fav')) {
             var p = V.show.current && V.show.current.photos[0];
             if (!p) return;
-            p.fav = !p.fav;
+            App.setPhotoFav(p, !p.fav);
             heart();
             App.toast(p.fav ? 'Added to favourites · it’ll show up more often' : 'Removed from favourites', { icon: 'heart', ms: 2500 });
           }
         });
       }
-      V.show.start();
+      start();
     },
-    resume: function () { V.show.start(); },
+    resume: function () { start(); },
     hide: function () { if (V.show) V.show.stop(); }
+  });
+
+  // No photos yet (album not set up, or the first fetch hasn't finished): say so instead of black.
+  function start() {
+    var empty = !window.DATA.photos.length, stage = V.el.querySelector('.ph-stage');
+    V.el.querySelector('.photos').classList.toggle('is-empty', empty);
+    if (empty) {
+      var err = App.photoStatus && App.photoStatus.error;
+      stage.innerHTML = '<div class="ph-empty serif"><div>No photos yet<small>' + App.esc(err ? 'The album couldn’t be read: ' + err : 'Add photos to the shared album and they’ll appear here.') + '</small></div></div>';
+      return;
+    }
+    if (stage.querySelector('.ph-empty')) stage.innerHTML = '';
+    V.show.start();
+  }
+  App.on('photos', function () {
+    if (!V.el) return;
+    if (V.show) { V.show.refill(); V.show.current = null; }
+    if (App.current === 'photos') start();
   });
 })();

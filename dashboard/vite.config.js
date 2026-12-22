@@ -3,13 +3,13 @@ import { existsSync, readFileSync } from 'node:fs';
 
 // `npm run dev` can show the live calendar and meal plans: put the dashboard's private URL
 // (https://<worker>/<ACCESS_KEY>/) in .dev-worker (git-ignored) and the dev server forwards
-// /calendar and /meals to it. Without the file, the page falls back to the example data.
+// /calendar, /meals and /photos to it. Without the file, the page falls back to the example data.
 const devWorkerFile = new URL('./.dev-worker', import.meta.url);
 const devWorker = existsSync(devWorkerFile) ? readFileSync(devWorkerFile, 'utf8').trim().replace(/\/?$/, '/') : '';
 const proxy = {};
 if (devWorker) {
   const target = new URL(devWorker);
-  for (const path of ['/calendar', '/meals']) {
+  for (const path of ['/calendar', '/meals', '/photos']) {
     proxy[path] = { target: target.origin, changeOrigin: true, rewrite: () => target.pathname + path.slice(1) };
   }
 }

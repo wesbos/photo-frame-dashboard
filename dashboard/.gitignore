@@ -10,5 +10,7 @@ kiosk/build
 .plan-token
 # The dashboard's private URL, for `npm run dev` to show live calendar and meals (vite.config.js).
 .dev-worker
+# Google Photos shared-album links (set as the PHOTO_ALBUMS secret).
+.photo-albums
 # Your family's real config. Start from public/family.example.json.
 public/family.json

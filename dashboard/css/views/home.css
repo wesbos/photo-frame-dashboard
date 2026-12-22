@@ -23,7 +23,7 @@
 .h-wx-meta { display: flex; flex-direction: column; font-size: 17px; margin-left: 4px; }
 .h-wx-meta b { font-weight: 800; font-stretch: 80%; text-transform: uppercase; letter-spacing: .06em; font-size: 16px; }
 .h-wx-meta span { color: var(--mute); font-variant-numeric: tabular-nums; white-space: pre; }
-.h-wx-say { font-family: var(--serif); font-size: 22px; line-height: 1.15; margin: 6px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-wx-say { font-family: var(--serif); font-size: 22px; line-height: 1.3; margin: 4px 0 2px; padding-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .h-wx-say b { font-weight: 400; font-style: italic; }
 /* 12 hours, hour by hour; the % row shows the chance of rain or snow when it's 30% or more */
 .h-wx-hours { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
@@ -61,6 +61,16 @@
 .h-hero--empty { background: var(--ink); color: var(--paper); flex-direction: column; justify-content: center; }
 /* flex: none, or the column squeezes the title and its overflow:hidden cuts the second line */
 .h-hero--empty .h-hero-title { white-space: normal; font-size: 50px; line-height: 1.05; flex: none; padding-bottom: 4px; }
+
+/* ---- Wednesday: tomorrow's bins */
+.h-bins { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-s); background: var(--card); }
+.h-bins-l { display: flex; flex-direction: column; margin-right: auto; min-width: 0; }
+.h-bins-l b { font-size: 20px; font-weight: 800; }
+.h-bins-l span { font-size: 14px; font-weight: 700; color: var(--mute); text-transform: uppercase; letter-spacing: .08em; }
+.h-bin { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px 0 12px; border-radius: 999px; font-size: 18px; font-weight: 800; color: #fff; white-space: nowrap; }
+.h-bin--garbage { background: #4A4744; }
+.h-bin--recycling { background: #1F5FD1; }
+.h-bin--yard { background: #3F7D2C; }
 
 /* ---- agenda: the rest of today, one row per event */
 .h-agenda { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden; }
