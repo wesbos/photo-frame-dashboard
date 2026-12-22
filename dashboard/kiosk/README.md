@@ -149,6 +149,32 @@ vendor Home enabled and selected, and follow the README backup rule. The receive
 launch attempt; network retries happen inside the kiosk. It does not launch Firefox or switch
 Home apps. Some vendor firmware blocks boot broadcasts or background launches entirely.
 
+## Night schedule
+
+Frames that no longer run their vendor app lose its sleep schedule, and the kiosk keeps the screen
+on all the time. To let the screen sleep between two times, save a schedule once, and give Android
+a short screen timeout:
+
+```sh
+adb shell am start -n com.wesbos.homehq/.MainActivity --es night 00:00-07:00
+adb shell settings put system screen_off_timeout 60000
+```
+
+During the night the kiosk stops holding the screen on, so Android's timeout turns it off, and a
+tap wakes it for one timeout. When the night ends, an alarm wakes the screen and the kiosk holds it
+on again. A night may cross midnight (`22:30-06:00`). The schedule is saved, and its alarms are set
+again every time the kiosk starts, so it survives reboots and power cuts. The timeout also applies
+outside the kiosk, for example in Android Settings, at any hour.
+
+`--es night off` removes the schedule. Put back the old timeout with
+`adb shell settings put system screen_off_timeout <old value>` (check it first with
+`settings get system screen_off_timeout`).
+
+Tested on one Frameo 102K A33 (Android 6): with a three-minute test night the screen went off about
+60 s in and came back on when the alarm fired, and the alarms were set again after a reboot. Not
+tested on Android 10 and later, where starting the kiosk from the alarm may also need the
+`SYSTEM_ALERT_WINDOW` app-op from [Without replacing Home](#without-replacing-home).
+
 ## Returning from Android Settings or another app
 
 While MainActivity is paused, Home HQ pauses WebView lifecycle and page timers, plus native
