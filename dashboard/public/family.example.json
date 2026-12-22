@@ -21,6 +21,7 @@
     ],
     "evening": [
       { "label": "Dinner done", "icon": "plate" }, { "label": "Bath", "icon": "bath" },
+      { "label": "Cream", "icon": "cream" }, { "label": "Pajamas", "icon": "pajamas" },
       { "label": "Snack", "icon": "apple" }, { "label": "Brush teeth", "icon": "tooth" }
     ]
   },

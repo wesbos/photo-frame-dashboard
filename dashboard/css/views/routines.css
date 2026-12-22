@@ -34,7 +34,15 @@
 .rt-ph em { font-style: normal; font-size: 14px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, .28); }
 .rt-count { margin-left: auto; font-size: 30px; }
 
-.rt-tiles { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px; min-height: 0; }
+.rt-tiles { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 14px; min-height: 0; }
+/* Five or six steps: three rows, so smaller icons and the label beside them */
+.rt-tiles--many { gap: 12px; }
+.rt-tiles--many .rt-tile { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 10px 16px; }
+.rt-tiles--many .rt-ic { flex: none; width: 82px; height: 82px; }
+.rt-tiles--many .rt-ic svg { width: 50px; height: 50px; }
+.rt-tiles--many .rt-tile b { text-align: left; font-size: 24px; padding-right: 18px; }
+.rt-tiles--many .rt-check { top: 10px; right: 10px; width: 36px; height: 36px; border-width: 3px; }
+.rt-tiles--many .rt-check svg { width: 22px; height: 22px; }
 .rt-tile {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   border-radius: 22px; background: #fff; color: #2B1B5A; padding: 10px;

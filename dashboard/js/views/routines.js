@@ -15,12 +15,13 @@
     ],
     evening: [
       { label: 'Dinner done', icon: 'plate' }, { label: 'Bath', icon: 'bath' },
+      { label: 'Cream', icon: 'cream' }, { label: 'Pajamas', icon: 'pajamas' },
       { label: 'Snack', icon: 'apple' }, { label: 'Brush teeth', icon: 'tooth' }
     ]
   };
   var PARTS = [
     { id: 'morning', title: 'Morning', icon: 'sun', colors: ['#FF5A5F', '#FFB400', '#00B8D9', '#7B61FF'] },
-    { id: 'evening', title: 'Bedtime', icon: 'moon', colors: ['#FF7AB6', '#2DCB8E', '#FF9F1C', '#4D7CFE'] }
+    { id: 'evening', title: 'Bedtime', icon: 'moon', colors: ['#FF7AB6', '#2DCB8E', '#00B8D9', '#B15CFF', '#FF9F1C', '#4D7CFE'] }
   ];
   var CONFETTI = ['#FF5A5F', '#FFB400', '#2DCB8E', '#00B8D9', '#7B61FF', '#FF7AB6'];
 
@@ -77,7 +78,7 @@
       '<header class="rt-ph">' + App.icon(p.icon, 40) + '<b>' + p.title + '</b>' +
       (current() === p.id ? '<em>Now</em>' : '') +
       '<span class="rt-count num">' + n + ' / ' + items.length + '</span></header>' +
-      '<div class="rt-tiles">' + items.map(function (it, i) {
+      '<div class="rt-tiles' + (items.length > 4 ? ' rt-tiles--many' : '') + '">' + items.map(function (it, i) {
         var on = !!t[i];
         return '<button class="rt-tile' + (on ? ' is-on' : '') + '" data-i="' + i + '" style="--k:' + p.colors[i % p.colors.length] + '">' +
           '<span class="rt-ic">' + App.icon(it.icon || 'star', 64) + '</span>' +
