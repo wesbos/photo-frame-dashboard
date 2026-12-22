@@ -534,3 +534,52 @@ Wi-Fi settings, and that the kiosk's two-finger menu reaches Android Settings â†
 
 - USB-C to USB-C with DC unplugged, and a measurement of VBUS on the frame's port with DC in.
 - What Frameo or Adups do online over a longer period.
+
+## Unit 5 (sold as MaxAngel M-102K, Amazon US, Windows host)
+
+Tested on 2026-12-21. Host: Windows 11, Google platform-tools 37.0.3. Listing: [Amazon US B0D8JDPKKS](https://www.amazon.com/dp/B0D8JDPKKS), sold under the MaxAngel name as "M-102K". The serial, MAC addresses, eMMC CID and Wi-Fi details are left out.
+
+**Short version:** the same build as units 1 to 4 under a different brand name. The boot partition is identical to unit 4's. The frame went through Frameo's setup and onto Wi-Fi before ADB, and Frameo had updated itself to v1.33.3 by then.
+
+### Identity
+
+| Item | Observed value |
+| --- | --- |
+| `adb devices -l` | `product:102K model:Digital_Photo_Frame device:102K` |
+| Firmware | `102K-MS33-HK9365-frameo_V1.29.13_NOPMU_20260113`, the same |
+| Fingerprint | `Allwinner/astar_xr819/astar-xr819:6.0.1/MOB30R/20260113:eng/test-keys`, `ro.build.type=user`, the same |
+| Brand | `ro.product.brand=ALONG`. Nothing on the frame says MaxAngel |
+| Boot partition SHA-256 | `c7e99c1d2f41c37320c1ab04baf2784ce398ece39e500faa6b48ee7e2826d5bc`, **identical** to unit 4 |
+| eMMC | 30,535,680 KiB (61,071,360 sectors), a fifth size |
+| `ro.config.low_ram` | `true` |
+| Frameo | `net.frameo.frame` v1.33.3 (82110) installed in `/data` over the stock v1.29.13 (60080) in `/system` |
+| WebView | `com.android.webview` 106.0.5249.126 |
+| Out of the box | `pm list packages -d` listed only `com.android.systemui`. Screen timeout `2147483647` |
+
+### ADB
+
+- After Frameo's setup and Wi-Fi, **Settings â†’ About showed only the Frameo version, with no Beta Program or ADB Access switches.** About a minute later they appeared. Guess, not verified: Frameo was finishing its update to v1.33.3.
+- With ADB Access on, the first `adb devices` on Windows listed the frame as `device` (authorized) over a USB-A to USB-C data cable, **with the DC adapter plugged in** (compare [unit 4](#usb-and-power-on-a-mac) on a Mac). No extra driver was installed.
+- `su 0` and `su 1000` behave as on the earlier units.
+
+### Backup
+
+Every partition except UDISK and cache, read with `adb exec-out "su <uid> dd if=/dev/block/by-name/<name> bs=1048576"`: `su 1000` for `misc` and `frp`, `su 0` for the rest. Each image's MD5 matched `md5sum` on the frame. Partial backup: userdata and cache are excluded.
+
+### What was set up (owner-approved writes, all in `/data`)
+
+1. Kiosk built with `build.ps1` on Windows (JDK 17, build-tools 34.0.0, platform 34) at commit `346b712`, with a static site bundled through `KIOSK_SITE`. Google's `sdkmanager.bat` failed on a user folder with a space in its name (`C:\Users\First Last`). Using the 8.3 short path for `ANDROID_HOME` and `--sdk_root` worked.
+2. Saved `http://127.0.0.1:8765/` with `--ez home true`, then `su 0 pm disable net.frameo.frame` and `su 0 pm disable com.adups.fota`. After a reboot the frame started in the kiosk (`com.wesbos.homehq/.Home`).
+3. **Let's Encrypt roots.** WebView rejected Let's Encrypt sites with `net_error -202`: `api.open-meteo.com` (chain to ISRG Root X2) and Wikipedia (chain to ISRG Root X1). ISRG Root X1 (`6187b673.0`) and X2 (`8794b4e3.0`) from letsencrypt.org, with SHA-256 fingerprints matching the ones in [biuframe.md](biuframe.md), were copied to `/data/misc/user/0/cacerts-added/` with `su 1000`, as on the [114K](frameo-114k-a33.md#https-lets-encrypt-root-in-the-user-store). Both sites loaded after a kiosk restart.
+4. `settings put system screen_off_timeout 60000`, for a night schedule in a local kiosk build (it was `2147483647`).
+5. The navigation service, as on [unit 3](#kiosk): `pm grant` of `WRITE_SECURE_SETTINGS`, then `enabled_accessibility_services` and `accessibility_enabled` (both were `null`). The Back and Dashboard buttons showed over Android Settings, and again after a reboot.
+
+### The way back, checked by hand
+
+The kiosk's two-finger hold opened its menu on the owner's second try. A 20 s `getevent` capture during the attempts showed up to two contacts per frame, so the panel reports two fingers. From Android Settings there was no way back until the navigation service was on.
+
+Undo: as for the earlier units, plus `su 1000 rm` of the two certificate files, and `settings put system screen_off_timeout 2147483647`.
+
+### Not tested on this unit
+
+- What Frameo or Adups do online over a longer period with both disabled.
