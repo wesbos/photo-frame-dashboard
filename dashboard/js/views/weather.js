@@ -58,11 +58,28 @@
     }).join('') + '</div>';
   }
 
+  // Sun, UV and air quality, one card each.
+  function extras() {
+    var sun = App.sunToday(), uv = App.uvToday(), air = App.airNow();
+    function card(icon, head, big, sub, alert) {
+      return '<div class="wx-x card' + (alert ? ' is-alert' : '') + '">' + App.icon(icon, 30) +
+        '<div><small>' + head + '</small><b>' + big + '</b><span>' + sub + '</span></div></div>';
+    }
+    return '<div class="wx-extra">' +
+      (sun ? card('sunset', 'Sun', App.fmt.time(sun.sunrise) + ' – ' + App.fmt.time(sun.sunset),
+        sun.daylight + ' of daylight' + (sun.change ? ' · ' + sun.change : ''), false) : '') +
+      (uv ? card('sun', 'UV today', uv.max + ' · ' + uv.level, uv.advice || 'No sunscreen needed', uv.alert) : '') +
+      (air ? card('air', 'Air quality', air.aqi + ' · ' + air.level,
+        'US AQI' + (air.pm25 != null ? ' · PM2.5 ' + air.pm25 + ' µg/m³' : '') + (air.peak != null && air.peak > air.aqi + 10 ? ' · up to ' + air.peak + ' today' : ''), air.alert) : '') +
+      '</div>';
+  }
+
   function paint() {
     if (!V.el || !V.el.firstChild) return;
     if (!D.weather) { V.el.firstChild.innerHTML = '<div class="wx-wait serif"><i>Getting the forecast…</i></div>'; return; }
     V.el.firstChild.innerHTML =
       '<div class="wx-now">' + now() + '</div>' +
+      extras() +
       '<div class="wx-mid card">' + hours() + '</div>' +
       '<div class="wx-week">' + days() + '</div>';
   }

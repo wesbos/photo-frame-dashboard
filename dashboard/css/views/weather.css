@@ -1,10 +1,20 @@
 /* Weather — now (top), next 12 hours (middle card), 7 days (bottom). 1156 × 752, no scrolling. */
-.wx { height: 100%; display: grid; grid-template-rows: 150px 236px minmax(0, 1fr); gap: 18px; }
+.wx { height: 100%; display: grid; grid-template-rows: 130px 76px 218px minmax(0, 1fr); gap: 14px; }
+
+/* Sun, UV, air quality */
+.wx-extra { display: grid; grid-template-columns: 1.25fr 1fr 1.25fr; gap: 10px; min-height: 0; }
+.wx-x { display: flex; align-items: center; gap: 12px; padding: 8px 16px; min-width: 0; }
+.wx-x > div { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.wx-x small { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.wx-x b { font-size: 22px; font-weight: 800; white-space: nowrap; }
+.wx-x span { font-size: 14px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-x.is-alert { background: #E4007C; color: #fff; }
+.wx-x.is-alert small, .wx-x.is-alert span { color: rgba(255, 255, 255, .85); }
 .wx-wait { display: grid; place-items: center; font-size: 40px; color: var(--mute); grid-row: 1 / -1; }
 
 .wx-now { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; border-bottom: 3px solid var(--ink); padding-bottom: 12px; }
 .wx-now-main { display: flex; align-items: center; gap: 16px; }
-.wx-now-t { font-size: 120px; line-height: .8; letter-spacing: -.04em; }
+.wx-now-t { font-size: 108px; line-height: .8; letter-spacing: -.04em; }
 .wx-now-meta { display: flex; flex-direction: column; gap: 4px; font-size: 19px; }
 .wx-now-meta b { font-weight: 800; font-stretch: 80%; text-transform: uppercase; letter-spacing: .06em; font-size: 18px; }
 .wx-now-meta span { color: var(--ink-2); }

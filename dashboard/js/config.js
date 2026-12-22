@@ -112,6 +112,9 @@
   function apply(cfg) {
     cfg = cfg || {};
     if (cfg.location) D.location = Object.assign({}, D.location, cfg.location);
+    if (cfg.night) App.setNight(cfg.night);
+    D.transitStops = (cfg.transit || []).filter(function (s) { return s && s.route && s.stop; })
+      .map(function (s) { return { route: String(s.route), stop: String(s.stop), name: s.name, toward: s.toward }; });
     if (cfg.calendarColor) {
       var rgb = hexRgb(cfg.calendarColor);
       D.cal = { color: cfg.calendarColor, rgb: rgb.join(' '), ink: inkFor(rgb) };

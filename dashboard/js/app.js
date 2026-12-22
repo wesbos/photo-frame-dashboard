@@ -24,7 +24,16 @@
   App.dayStart = function (d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
   App.addDays = function (d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; };
   App.sameDay = function (a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); };
-  App.isNight = function () { var h = App.now().getHours(); return h >= 22 || h < 6; };
+  // Bedtime and wake-up ("22:00", "6:30"), from "night" in family.json. Night mode runs between them.
+  App.night = { start: 22 * 60, end: 6 * 60 + 30 };
+  App.setNight = function (n) {
+    function mins(s, d) { var m = String(s || '').match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : d; }
+    if (n) App.night = { start: mins(n.start, App.night.start), end: mins(n.end, App.night.end) };
+  };
+  App.isNight = function () {
+    var n = App.now(), m = n.getHours() * 60 + n.getMinutes(), s = App.night.start, e = App.night.end;
+    return s > e ? (m >= s || m < e) : (m >= s && m < e);
+  };
 
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -175,6 +184,37 @@
       summary: summary, advice: advice, stale: age > 90 ? 'as of ' + App.fmt.time(new Date(W.fetched)) : ''
     };
   };
+  // Sunrise, sunset and how much daylight today has gained or lost since yesterday.
+  App.sunToday = function (ahead) {
+    var W = D.weather, d = W && W.days && (W.days[ahead || 0] || W.days[0]);
+    if (!d || !d.sunset) return null;
+    var light = d.light != null ? Math.round(d.light / 60) : null;
+    var delta = d.light != null && d.lightBefore != null ? (d.light - d.lightBefore) / 60 : null;
+    return {
+      sunrise: d.sunrise, sunset: d.sunset,
+      daylight: light != null ? Math.floor(light / 60) + ' h ' + (light % 60) + ' min' : '',
+      // Rounded to whole minutes; under 30 seconds reads as "about the same".
+      change: delta == null ? '' : Math.abs(delta) < 0.5 ? 'about the same as yesterday'
+        : Math.round(Math.abs(delta)) + ' min ' + (delta > 0 ? 'more' : 'less') + ' than yesterday',
+      gaining: delta != null && delta >= 0.5
+    };
+  };
+  // UV: today's peak, and its level on the usual scale.
+  App.uvToday = function () {
+    var W = D.weather, d = W && W.days && W.days[0];
+    if (!d || d.uv == null) return null;
+    var v = Math.round(d.uv);
+    var level = v <= 2 ? 'Low' : v <= 5 ? 'Moderate' : v <= 7 ? 'High' : v <= 10 ? 'Very high' : 'Extreme';
+    return { max: v, level: level, alert: v >= 6, advice: v >= 6 ? 'Sunscreen and a hat' : v >= 3 ? 'Sunscreen if you’re out long' : '' };
+  };
+  // Air quality now (US AQI), with its category; alert from "unhealthy for sensitive groups" up.
+  App.airNow = function () {
+    var A = D.air;
+    if (!A || A.aqi == null) return null;
+    var v = Math.round(A.aqi);
+    var level = v <= 50 ? 'Good' : v <= 100 ? 'Moderate' : v <= 150 ? 'Unhealthy for some' : v <= 200 ? 'Unhealthy' : v <= 300 ? 'Very unhealthy' : 'Hazardous';
+    return { aqi: v, level: level, pm25: A.pm25 != null ? Math.round(A.pm25) : null, peak: A.peak, alert: v > 100 };
+  };
   App.hourly = function (count) {
     return upcoming().slice(0, count).map(function (h, i) {
       var x = h.time.getHours();
@@ -316,11 +356,17 @@
 
   // ------------------------------------------------------------ idle
   App.idle = { home: 60, ambient: 120 };
-  var idleSec = 0;
+  var idleSec = 0, wasNight = null;
   function onIdleTick() {
     idleSec++;
     var blocked = $('#takeover').classList.contains('is-open');
     if (App.mode === 'nightdash' && idleSec >= 20) { App.setMode('night'); return; }
+    // On schedule: the idle screen turns into the night clock at bedtime, and back at wake-up.
+    // (In use, the dashboard is left alone; it goes to the night clock once idle, below.)
+    var night = App.isNight(), turned = wasNight !== null && night !== wasNight;
+    wasNight = night;
+    if (turned && night && App.mode === 'ambient') { App.setMode('night'); return; }
+    if (turned && !night && (App.mode === 'night' || App.mode === 'nightdash')) { App.setMode('ambient'); return; }
     if (App.mode !== 'day' || blocked) return;
     if (idleSec === App.idle.home && App.current !== 'home') { App.closeSheet(); App.go('home'); }
     if (idleSec >= App.idle.ambient) {

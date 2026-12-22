@@ -19,6 +19,24 @@
     }).join('') + (ad.length > 2 ? '<small>+' + (ad.length - 2) + '</small>' : '') + '</div>';
   }
 
+  // Right of the temperature: sunset and daylight, then UV and air quality (highlighted when high).
+  function extras() {
+    var sun = App.sunToday(), uv = App.uvToday(), air = App.airNow(), now = App.now();
+    var sunLine = '';
+    if (sun) {
+      // Before sunrise: this morning's. After sunset: tomorrow's (a minute or so later, close enough).
+      var rise = now < sun.sunrise ? sun.sunrise : now > sun.sunset ? App.sunToday(1).sunrise : null;
+      sunLine = '<span>' + App.icon(rise ? 'sunrise' : 'sunset', 18) + (rise ? 'Sunrise ' + App.fmt.time(rise) : 'Sunset ' + App.fmt.time(sun.sunset)) +
+        (sun.change ? '<small> · ' + sun.change + '</small>' : '') + '</span>';
+    }
+    var chips = [
+      uv ? '<b class="h-wx-chip' + (uv.alert ? ' is-alert' : '') + '">UV ' + uv.max + ' · ' + uv.level + '</b>' : '',
+      air ? '<b class="h-wx-chip' + (air.alert ? ' is-alert' : '') + '">Air ' + air.aqi + ' · ' + air.level + '</b>' : ''
+    ].join('');
+    if (!sunLine && !chips) return '';
+    return '<span class="h-wx-extra">' + sunLine + (chips ? '<span class="h-wx-chips">' + chips + '</span>' : '') + '</span>';
+  }
+
   function weather() {
     var w = App.weatherNow();
     var hours = App.hourly(12);
@@ -29,6 +47,7 @@
       '<span class="h-wx-temp num">' + w.temp + '°</span>' +
       '<span class="h-wx-meta"><b>' + App.esc(D.location.name || '') + ' · ' + w.label + '</b><span>H ' + w.hi + '°  L ' + w.lo + '°' +
       (w.feels != null && w.feels !== w.temp ? '  Feels ' + w.feels + '°' : '') + '</span></span>' +
+      extras() +
       '</div>' +
       '<div class="h-wx-say"><b>' + w.summary + '.</b> ' + w.advice + '.' + (w.stale ? ' <small class="h-wx-stale">(' + w.stale + ')</small>' : '') + '</div>' +
       '<div class="h-wx-hours">' + hours.map(function (h) {
@@ -77,7 +96,7 @@
     var list = App.timedOn(now).filter(function (e) { return e.end > now && e !== next && keep(e); });
     var head = 'Later today', day = now;
     if (!list.length && !next) { day = App.addDays(App.dayStart(now), 1); list = App.timedOn(day).filter(keep); head = 'Tomorrow'; }
-    var rows = bins.length ? AGENDA_ROWS - 1 : AGENDA_ROWS;
+    var rows = AGENDA_ROWS - (bins.length ? 1 : 0) - (App.transitNow().length ? 1 : 0);
     var shown = list.slice(0, rows), more = list.length - shown.length;
     return binBar(bins) + '<div class="label">' + head + '</div>' +
       (shown.length ? '<div class="h-ag-list" style="' + App.calStyle() + '">' + shown.map(function (e) {
@@ -89,6 +108,22 @@
           '</button>';
       }).join('') + '</div>' : '<div class="h-free serif"><i>Nothing else</i> on the calendar</div>') +
       (more > 0 ? '<button class="h-more" data-day="' + (+App.dayStart(day)) + '">+' + more + ' more</button>' : '');
+  }
+
+  // Live streetcar times, one card per stop: route, direction, and the next three arrivals.
+  function transit() {
+    var stops = App.transitNow();
+    if (!stops.length) return '';
+    return '<div class="h-ttc">' + stops.map(function (s) {
+      var m = s.mins;
+      return '<div class="h-ttc-s">' +
+        '<b class="h-ttc-r num">' + App.esc(s.route) + '</b>' +
+        '<span class="h-ttc-n"><b>' + App.esc(s.name) + '</b><small>' + App.esc(s.toward) + '</small></span>' +
+        (m.length ? '<span class="h-ttc-t num"><b>' + (m[0] === 0 ? 'Due' : m[0] + '<i>min</i>') + '</b>' +
+          (m.length > 1 ? '<small>then ' + m.slice(1).join(', ') + '</small>' : '') + '</span>'
+          : '<span class="h-ttc-none">None due</span>') +
+        '</div>';
+    }).join('') + '</div>';
   }
 
   // Wednesdays: which bins go out tonight for Thursday's pickup.
@@ -136,6 +171,7 @@
     el.querySelector('.h-weather').innerHTML = weather();
     el.querySelector('.h-hero-slot').innerHTML = hero();
     el.querySelector('.h-agenda').innerHTML = agenda();
+    el.querySelector('.h-ttc-slot').innerHTML = transit();
     el.querySelector('.h-meals').innerHTML = meals();
     el.querySelector('.h-week').innerHTML = comingUp();
   }
@@ -147,7 +183,7 @@
         el.innerHTML = '<div class="home">' +
           '<div class="h-clock" data-go="calendar"></div>' +
           '<div class="h-weather"></div>' +
-          '<div class="h-main"><div class="h-hero-slot"></div><div class="h-agenda"></div></div>' +
+          '<div class="h-main"><div class="h-hero-slot"></div><div class="h-agenda"></div><div class="h-ttc-slot"></div></div>' +
           '<div class="h-side">' +
           '  <div class="h-meals card"></div>' +
           '  <div class="h-week card"></div>' +
@@ -173,6 +209,7 @@
     V.el.querySelector('.h-clock').innerHTML = clock();
     V.el.querySelector('.h-hero-slot').innerHTML = hero();
     V.el.querySelector('.h-agenda').innerHTML = agenda();
+    V.el.querySelector('.h-ttc-slot').innerHTML = transit();
     if (n.getMinutes() === 0) {
       V.el.querySelector('.h-weather').innerHTML = weather();
       V.el.querySelector('.h-meals').innerHTML = meals();
@@ -181,6 +218,12 @@
   });
   App.on('weather', function () { if (V.el && V.el.firstChild) V.el.querySelector('.h-weather').innerHTML = weather(); });
   App.on('data', function () { if (App.current === 'home') paint(); });
+  // New times: the cards, and the agenda (it shows one row fewer while the cards are up).
+  App.on('transit', function () {
+    if (!V.el || !V.el.firstChild) return;
+    V.el.querySelector('.h-ttc-slot').innerHTML = transit();
+    V.el.querySelector('.h-agenda').innerHTML = agenda();
+  });
   App.on('meals', function () {
     if (!V.el || !V.el.firstChild) return;
     V.el.querySelector('.h-meals').innerHTML = meals();

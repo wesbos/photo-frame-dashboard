@@ -17,13 +17,20 @@
 
 /* ---- weather */
 .h-weather { grid-column: 5 / 13; min-width: 0; border-bottom: 3px solid var(--ink); padding: 0 8px 6px; display: flex; flex-direction: column; justify-content: flex-end; }
-.h-wx-top { display: flex; align-items: center; gap: 12px; }
+/* Fixed heights: the column is 176px tall, and the weather line must keep its full height (descenders) */
+.h-wx-top { display: flex; align-items: center; gap: 12px; height: 66px; flex: none; }
 .h-wx-icon { color: var(--ink); }
 .h-wx-temp { font-size: 84px; line-height: .8; letter-spacing: -.03em; }
 .h-wx-meta { display: flex; flex-direction: column; font-size: 17px; margin-left: 4px; }
 .h-wx-meta b { font-weight: 800; font-stretch: 80%; text-transform: uppercase; letter-spacing: .06em; font-size: 16px; }
 .h-wx-meta span { color: var(--mute); font-variant-numeric: tabular-nums; white-space: pre; }
-.h-wx-say { font-family: var(--serif); font-size: 22px; line-height: 1.3; margin: 4px 0 2px; padding-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-wx-extra { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-width: 0; }
+.h-wx-extra > span:first-child { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.h-wx-extra small { font-size: 15px; font-weight: 600; color: var(--mute); }
+.h-wx-chips { display: flex; gap: 6px; }
+.h-wx-chip { height: 26px; padding: 0 10px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 800; background: var(--paper-2); white-space: nowrap; }
+.h-wx-chip.is-alert { background: #E4007C; color: #fff; }
+.h-wx-say { flex: none; font-family: var(--serif); font-size: 22px; line-height: 1.3; margin: 2px 0 0; padding-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .h-wx-say b { font-weight: 400; font-style: italic; }
 /* 12 hours, hour by hour; the % row shows the chance of rain or snow when it's 30% or more */
 .h-wx-hours { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
@@ -44,7 +51,20 @@
 .h-allday small { flex: none; font-size: var(--fs-min); color: var(--mute); font-weight: 700; }
 
 /* ---- main column */
-.h-main { grid-column: 1 / 8; display: grid; grid-template-rows: 232px 1fr; gap: 16px; min-height: 0; }
+.h-main { grid-column: 1 / 8; display: grid; grid-template-rows: 232px minmax(0, 1fr) auto; gap: 16px; min-height: 0; }
+
+/* ---- TTC: one card per stop */
+.h-ttc { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.h-ttc-s { display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 16px 0 10px; border-radius: var(--r-s); background: var(--card); min-width: 0; }
+.h-ttc-r { flex: none; height: 44px; min-width: 64px; padding: 0 8px; border-radius: 8px; display: grid; place-items: center; background: #DA251D; color: #fff; font-size: 26px; }
+.h-ttc-n { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; margin-right: auto; }
+.h-ttc-n b { font-size: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-ttc-n small { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); white-space: nowrap; }
+.h-ttc-t { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+.h-ttc-t b { font-size: 34px; }
+.h-ttc-t i { font-style: normal; font-size: 15px; font-weight: 800; margin-left: 3px; }
+.h-ttc-t small { font-size: 14px; font-weight: 700; color: var(--mute); margin-top: 3px; white-space: nowrap; }
+.h-ttc-none { font-size: 15px; font-weight: 700; color: var(--mute); }
 .h-hero-slot { display: grid; }
 .h-hero {
   display: flex; align-items: stretch; gap: 20px; width: 100%;

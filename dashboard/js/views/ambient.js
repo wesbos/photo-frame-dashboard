@@ -16,21 +16,61 @@
       (next ? '<div class="amb-next" style="' + App.calStyle() + '"><i></i>' + App.esc(next.title) + ' · ' + App.fmt.time(next.start) + '</div>' : '') +
       (bins.length ? '<div class="amb-next amb-meal">' + App.icon('bin', 22) + '<span>Bins out tonight: <b>' + bins.join(' + ') + '</b></span></div>' : '') +
       (meal ? '<div class="amb-next amb-meal">' + App.icon('utensils', 22) + '<span>' + meal + '</span></div>' : '') +
+      transitLine() +
       '</div>';
   }
-  function nightInfo() {
-    var n = App.now(), tomorrow = App.addDays(App.dayStart(n), n.getHours() < 6 ? 0 : 1);
-    var first = App.timedOn(tomorrow)[0], w = App.weatherNow();
-    var dn = App.dinnerOn(tomorrow), prep = App.prepOn(tomorrow);
+  function transitLine() {
+    var stops = App.transitNow().filter(function (s) { return s.mins.length; });
+    if (!stops.length) return '';
+    return '<div class="amb-next amb-ttc">' + stops.map(function (s) {
+      return '<span><b>' + App.esc(s.route) + '</b>' + (s.mins[0] === 0 ? 'Due' : s.mins[0] + ' min') + '</span>';
+    }).join('') + '</div>';
+  }
+  // Night: just the dim red clock. A tap shows a short summary of the next day; another tap (or
+  // half a minute) goes back to the clock, and "Open dashboard" shows the dimmed dashboard.
+  var summaryOpen = false, summaryTimer = null;
+  function nextDay() {
+    var n = App.now();
+    // After midnight but before wake-up, "tomorrow" is the day that has just started.
+    return App.addDays(App.dayStart(n), n.getHours() * 60 + n.getMinutes() < App.night.end ? 0 : 1);
+  }
+  function nightClock() {
+    var n = App.now();
     return '<div class="nt-time num">' + App.fmt.time(n, false) + '</div>' +
-      '<div class="nt-line">' + App.icon(w.cond, 26) + ' ' + w.temp + '° · ' + (first ? 'First up ' + App.fmt.rel(first.start).toLowerCase() + ': <b>' + App.esc(first.title) + '</b> ' + App.fmt.time(first.start) :'Nothing early tomorrow') + '</div>' +
-      (dn || prep ? '<div class="nt-lock">' + App.icon('utensils', 20) + ' ' +
-        [prep ? 'Prep session' : '', dn ? 'Dinner: ' + App.esc(dn.name) : ''].filter(Boolean).join(' · ') + '</div>' : '');
+      '<div class="nt-hint">Tap for tomorrow</div>';
+  }
+  function nightSummary() {
+    var day = nextDay(), W = window.DATA.weather;
+    var wd = W && W.days ? W.days.filter(function (d) { return App.sameDay(d.date, day); })[0] : null;
+    var allDay = App.allDayOn(day).map(function (e) { return App.esc(e.title); });
+    var timed = App.timedOn(day).filter(function (e) { return !App.isBinReminder(e) && e.start >= day; });
+    var dn = App.dinnerOn(day), prep = App.prepOn(day);
+    var rows = timed.slice(0, 5).map(function (e) {
+      return '<li><span class="num">' + App.fmt.time(e.start) + '</span><b>' + App.esc(e.title) + '</b></li>';
+    }).join('');
+    if (timed.length > 5) rows += '<li><span></span><b>+' + (timed.length - 5) + ' more</b></li>';
+    return '<div class="nt-sum">' +
+      '<div class="nt-sum-h"><b>' + (App.sameDay(day, App.now()) ? 'Today' : 'Tomorrow') + '</b> ' + App.fmt.day(day) + ', ' + App.fmt.month(day) + ' ' + day.getDate() + '</div>' +
+      (wd ? '<div class="nt-sum-wx">' + App.icon(wd.c, 40) + '<span class="num">' + wd.hi + '° / ' + wd.lo + '°</span>' +
+        '<small>' + (wd.p >= 30 ? wd.p + '% chance of ' + (wd.snow >= 0.5 ? 'snow' : 'rain') : 'Dry') +
+        (wd.sunrise ? ' · sunrise ' + App.fmt.time(wd.sunrise) : '') + '</small></div>' : '') +
+      (allDay.length ? '<div class="nt-sum-ad">' + allDay.join(' · ') + '</div>' : '') +
+      (rows ? '<ul class="nt-sum-ev">' + rows + '</ul>' : '<div class="nt-sum-none">Nothing on the calendar</div>') +
+      (dn || prep ? '<div class="nt-sum-meal">' + App.icon('utensils', 20) +
+        [prep ? 'Prep session' : '', dn ? 'Dinner: ' + App.esc(dn.name) : ''].filter(Boolean).join(' · ') + '</div>' : '') +
+      '<button class="nt-open" data-open>Open dashboard</button>' +
+      '</div>';
+  }
+  function setSummary(on) {
+    summaryOpen = on;
+    clearTimeout(summaryTimer);
+    if (on) summaryTimer = setTimeout(function () { setSummary(false); }, 30000);
+    paint();
   }
 
   function paint() {
     if (App.mode === 'ambient') $('#ambient .amb-info').innerHTML = ambientInfo();
-    if (App.mode === 'night') $('#night .nt-inner').innerHTML = nightInfo();
+    if (App.mode === 'night') $('#night .nt-inner').innerHTML = summaryOpen ? nightSummary() : nightClock();
   }
 
   // Nudge static content a few px every minute so nothing sits still for hours (image retention)
@@ -52,11 +92,15 @@
     show = new App.Slideshow($('#ambient .amb-stage'), { layout: 'cover', interval: 20000, captions: false });
     $('#night').innerHTML = '<div class="nt-inner"></div>';
     $('#ambient').addEventListener('click', function () { App.setMode('day'); App.go('home'); });
-    $('#night').addEventListener('click', function () { App.setMode('nightdash'); });
+    $('#night').addEventListener('click', function (ev) {
+      if (ev.target.closest('[data-open]')) { setSummary(false); App.setMode('nightdash'); return; }
+      setSummary(!summaryOpen);
+    });
   });
 
   App.on('mode', function (m) {
     clearInterval(shiftTimer);
+    if (m !== 'night') { summaryOpen = false; clearTimeout(summaryTimer); }
     if (m === 'ambient' || m === 'night') { paint(); shiftTimer = setInterval(pixelShift, 60000); }
     photosOn(m === 'ambient');
     App.resetIdle();
@@ -64,5 +108,6 @@
   App.on('minute', paint);
   App.on('weather', paint);
   App.on('meals', paint);
+  App.on('transit', paint);
   App.on('photos', function () { if (show) { show.refill(); photosOn(App.mode === 'ambient'); } });
 })();

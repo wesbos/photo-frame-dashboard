@@ -12,7 +12,10 @@ window.DATA = (function () {
     plans: [],
     dinners: {},
     preps: {},
-    weather: null, // { now, hi, lo, hours: [{ time, t, c, p }], fetched }
+    weather: null, // { now, hi, lo, hours: [{ time, t, c, p, uv }], days: [{ …, sunrise, sunset, light, uv }], fetched }
+    air: null, // { aqi, pm25, peak, fetched } (US AQI)
+    transitStops: [], // from family.json "transit"
+    transit: null, // { stops: [{ route, name, toward, stopTitle, times: [ms] }], fetched }
     _eid: function () { return 'e' + (++n); }
   };
 })();
