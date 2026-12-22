@@ -15,6 +15,7 @@ window.DATA = (function () {
     weather: null, // { now, hi, lo, hours: [{ time, t, c, p, uv }], days: [{ …, sunrise, sunset, light, uv }], fetched }
     air: null, // { aqi, pm25, peak, fetched } (US AQI)
     transitStops: [], // from family.json "transit"
+    commutes: [], // from family.json "commutes" (see js/commute.js)
     transit: null, // { stops: [{ route, name, toward, stopTitle, times: [ms] }], fetched }
     _eid: function () { return 'e' + (++n); }
   };

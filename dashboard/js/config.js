@@ -113,6 +113,7 @@
     cfg = cfg || {};
     if (cfg.location) D.location = Object.assign({}, D.location, cfg.location);
     if (cfg.night) App.setNight(cfg.night);
+    D.commutes = (cfg.commutes || []).filter(function (c) { return c && c.name && c.arrive && c.legs; });
     D.transitStops = (cfg.transit || []).filter(function (s) { return s && s.route && s.stop; })
       .map(function (s) { return { route: String(s.route), stop: String(s.stop), name: s.name, toward: s.toward }; });
     if (cfg.calendarColor) {

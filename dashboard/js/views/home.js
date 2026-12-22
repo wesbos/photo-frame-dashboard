@@ -96,7 +96,7 @@
     var list = App.timedOn(now).filter(function (e) { return e.end > now && e !== next && keep(e); });
     var head = 'Later today', day = now;
     if (!list.length && !next) { day = App.addDays(App.dayStart(now), 1); list = App.timedOn(day).filter(keep); head = 'Tomorrow'; }
-    var rows = AGENDA_ROWS - (bins.length ? 1 : 0) - (App.transitNow().length ? 1 : 0);
+    var rows = Math.max(1, AGENDA_ROWS - (bins.length ? 1 : 0) - (App.transitNow().length ? 1 : 0) - (App.commutes().length ? 1 : 0));
     var shown = list.slice(0, rows), more = list.length - shown.length;
     return binBar(bins) + '<div class="label">' + head + '</div>' +
       (shown.length ? '<div class="h-ag-list" style="' + App.calStyle() + '">' + shown.map(function (e) {
@@ -110,11 +110,25 @@
       (more > 0 ? '<button class="h-more" data-day="' + (+App.dayStart(day)) + '">+' + more + ' more</button>' : '');
   }
 
+  // Weekday mornings: when each person has to leave, counting down.
+  function commutes() {
+    var list = App.commutes();
+    if (!list.length) return '';
+    return '<div class="h-go">' + list.map(function (p) {
+      var m = Math.ceil(p.mins);
+      var big = p.state === 'now' ? 'Leave now' : 'Leave in ' + App.fmt.mins(m);
+      return '<div class="h-go-c is-' + p.state + '">' +
+        '<span class="h-go-n"><b>' + App.esc(p.name) + '</b><small>' + App.fmt.time(p.leave, false) + '</small></span>' +
+        '<span class="h-go-m"><b>' + big + '</b><small>' + App.esc(App.commuteDetail(p)) + '</small></span>' +
+        '</div>';
+    }).join('') + '</div>';
+  }
+
   // Live streetcar times, one card per stop: route, direction, and the next three arrivals.
   function transit() {
-    var stops = App.transitNow();
-    if (!stops.length) return '';
-    return '<div class="h-ttc">' + stops.map(function (s) {
+    var stops = App.transitNow(), go = commutes();
+    if (!stops.length) return go;
+    return go + '<div class="h-ttc">' + stops.map(function (s) {
       var m = s.mins;
       return '<div class="h-ttc-s">' +
         '<b class="h-ttc-r num">' + App.esc(s.route) + '</b>' +
@@ -220,6 +234,11 @@
   App.on('weather', function () { if (V.el && V.el.firstChild) V.el.querySelector('.h-weather').innerHTML = weather(); });
   App.on('data', function () { if (App.current === 'home') paint(); });
   // New times: the cards, and the agenda (it shows one row fewer while the cards are up).
+  App.on('commute', function () {
+    if (!V.el || !V.el.firstChild) return;
+    V.el.querySelector('.h-ttc-slot').innerHTML = transit();
+    V.el.querySelector('.h-agenda').innerHTML = agenda();
+  });
   App.on('transit', function () {
     if (!V.el || !V.el.firstChild) return;
     V.el.querySelector('.h-ttc-slot').innerHTML = transit();

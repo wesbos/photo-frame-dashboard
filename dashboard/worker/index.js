@@ -5,6 +5,7 @@
 //   /<key>/calendar    live events from your calendar, as JSON
 //   /<key>/meals       the dinner plans around today, as JSON
 //   /<key>/photos      the photos in your Google Photos shared albums, as JSON
+//   /<key>/route       POST: driving (live traffic) or walking time between two addresses
 // The meal-planning agent writes plans through /api/meal-plan with its own token (see
 // MEAL-PLAN-API.md). Any other path answers 404.
 //
@@ -13,10 +14,12 @@
 //   CALENDAR_FEEDS   your calendar's iCalendar (.ics) subscription URL
 //   PLAN_TOKEN       the meal-planning agent's token (write plans; can't open the dashboard)
 //   PHOTO_ALBUMS     Google Photos shared-album links (link sharing on), space-separated
+//   GOOGLE_MAPS_KEY  optional: a Google Maps Platform key with the Routes API, for commute times
 // Storage: KV namespace MEAL_PLANS, one key per plan: "plan:<weekStart>".
 import { eventsFromIcs } from './calendar.js';
 import { checkPlan } from './plan.js';
 import { albumLinks, fetchAlbum } from './photos.js';
+import { checkRouteBody, route } from './route.js';
 import SCHEMA from './meal-plan.schema.json';
 
 const MAX_PLAN_BYTES = 256 * 1024;
@@ -193,6 +196,17 @@ export default {
     if (rest === '/calendar') return withHeaders(await calendar(env, ctx));
     if (rest === '/meals') return withHeaders(await meals(env));
     if (rest === '/photos') return withHeaders(await photos(env, ctx));
+    if (rest === '/route' && request.method === 'POST') {
+      const text = await request.text();
+      let body = null;
+      try { body = JSON.parse(text); } catch (e) { /* reported below */ }
+      const bad = text.length > 2000 ? 'body: too large' : checkRouteBody(body);
+      if (bad) return withHeaders(json({ error: bad }, 400));
+      const res = await route(env, ctx, body);
+      const out = new Response(res.body, res);
+      out.headers.set('Cache-Control', 'no-store');
+      return withHeaders(out);
+    }
 
     const asset = await env.ASSETS.fetch(new Request(new URL(rest + url.search, url.origin), request));
     // index.html must not be cached, so a new deploy shows up at the next reload. The JS/CSS

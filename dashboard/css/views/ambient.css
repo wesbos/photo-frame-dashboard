@@ -19,6 +19,9 @@
 .amb-meal b { font-weight: 800; }
 .amb-ttc { gap: 18px; }
 .amb-ttc span { display: inline-flex; align-items: center; gap: 8px; }
+.amb-ttc b.amb-go { background: rgba(255, 255, 255, .2); padding: 0 10px; }
+.amb-ttc b.amb-go.is-soon { background: #F2B100; color: #111; }
+.amb-ttc b.amb-go.is-now { background: #E4007C; }
 .amb-ttc b { height: 30px; padding: 0 8px; border-radius: 6px; display: grid; place-items: center; background: #DA251D; font-size: 17px; font-weight: 800; }
 
 /* Night (dim red clock) — kept above a minimum readable brightness */

@@ -10,6 +10,8 @@
   "night": { "start": "22:00", "end": "6:30" },
   "_transit": "Optional live TTC times on Today and the idle screen. 'stop' is the stop tag in the TTC's real-time feed, one per direction: find it in https://webservices.umoiq.com/service/publicJSONFeed?command=routeConfig&a=ttc&r=<route> (each stop's 'tag'; the 'direction' list shows which way it serves). Each entry: { \"route\": \"504\", \"stop\": \"<tag>\", \"name\": \"King\", \"toward\": \"Westbound\" }.",
   "transit": [],
+  "_commutes": "Optional weekday-morning leave-by countdowns, worked back from 'arrive'. Legs: drive/walk to an address (minutes are used until Google answers; live times need the Worker's GOOGLE_MAPS_KEY), stop (minutes spent at the last place, e.g. a drop-off), ttc (route and stop tags from the TTC feed, as for 'transit'; toPlace is where you get off). See js/commute.js.",
+  "commutes": [],
   "_calendarColor": "The colour of every event. The events themselves come from your calendar's .ics link, served by the Cloudflare Worker (see worker/index.js).",
   "calendarColor": "#2D5BFF",
   "_events": "Optional extras typed in by hand, shown alongside the calendar. One-off: date (+ endDate for several all-day days). Weekly: repeat + days, optional from/until. Optional: start/end (no start = all day), where, notes, travel (minutes to get there).",

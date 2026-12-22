@@ -53,6 +53,19 @@
 /* ---- main column */
 .h-main { grid-column: 1 / 8; display: grid; grid-template-rows: 232px minmax(0, 1fr) auto; gap: 16px; min-height: 0; }
 
+/* ---- weekday mornings: leave-by countdowns */
+.h-ttc-slot { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.h-go { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.h-go-c { display: flex; align-items: center; gap: 14px; height: 72px; padding: 0 16px; border-radius: var(--r-s); background: var(--ink); color: var(--paper); min-width: 0; }
+.h-go-c.is-soon { background: #F2B100; color: var(--ink); }
+.h-go-c.is-now { background: #E4007C; color: #fff; }
+.h-go-n { flex: none; display: flex; flex-direction: column; line-height: 1.1; }
+.h-go-n b { font-size: 14px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.h-go-n small { font-size: 22px; font-weight: 800; }
+.h-go-m { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.h-go-m b { font-size: 26px; font-weight: 800; white-space: nowrap; }
+.h-go-m small { font-size: 13px; font-weight: 600; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* ---- TTC: one card per stop */
 .h-ttc { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
 .h-ttc-s { display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 16px 0 10px; border-radius: var(--r-s); background: var(--card); min-width: 0; }

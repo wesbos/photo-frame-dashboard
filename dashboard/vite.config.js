@@ -9,7 +9,7 @@ const devWorker = existsSync(devWorkerFile) ? readFileSync(devWorkerFile, 'utf8'
 const proxy = {};
 if (devWorker) {
   const target = new URL(devWorker);
-  for (const path of ['/calendar', '/meals', '/photos']) {
+  for (const path of ['/calendar', '/meals', '/photos', '/route']) {
     proxy[path] = { target: target.origin, changeOrigin: true, rewrite: () => target.pathname + path.slice(1) };
   }
 }

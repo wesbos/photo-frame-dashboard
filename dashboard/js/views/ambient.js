@@ -16,8 +16,15 @@
       (next ? '<div class="amb-next" style="' + App.calStyle() + '"><i></i>' + App.esc(next.title) + ' · ' + App.fmt.time(next.start) + '</div>' : '') +
       (bins.length ? '<div class="amb-next amb-meal">' + App.icon('bin', 22) + '<span>Bins out tonight: <b>' + bins.join(' + ') + '</b></span></div>' : '') +
       (meal ? '<div class="amb-next amb-meal">' + App.icon('utensils', 22) + '<span>' + meal + '</span></div>' : '') +
-      transitLine() +
+      transitLine() + commuteLine() +
       '</div>';
+  }
+  function commuteLine() {
+    var list = App.commutes();
+    if (!list.length) return '';
+    return '<div class="amb-next amb-ttc">' + list.map(function (p) {
+      return '<span>' + App.esc(p.name) + ' <b class="amb-go is-' + p.state + '">' + (p.state === 'now' ? 'Leave now' : 'leave ' + App.fmt.time(p.leave, false)) + '</b></span>';
+    }).join('') + '</div>';
   }
   function transitLine() {
     var stops = App.transitNow().filter(function (s) { return s.mins.length; });
@@ -109,5 +116,6 @@
   App.on('weather', paint);
   App.on('meals', paint);
   App.on('transit', paint);
+  App.on('commute', paint);
   App.on('photos', function () { if (show) { show.refill(); photosOn(App.mode === 'ambient'); } });
 })();
