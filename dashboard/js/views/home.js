@@ -120,7 +120,8 @@
         '<b class="h-ttc-r num">' + App.esc(s.route) + '</b>' +
         '<span class="h-ttc-n"><b>' + App.esc(s.name) + '</b><small>' + App.esc(s.toward) + '</small></span>' +
         (m.length ? '<span class="h-ttc-t num"><b>' + (m[0] === 0 ? 'Due' : m[0] + '<i>min</i>') + '</b>' +
-          (m.length > 1 ? '<small>then ' + m.slice(1).join(', ') + '</small>' : '') + '</span>'
+          // Small: the arrival times on the clock, the next one first.
+          '<small>' + s.at.map(function (d) { return App.fmt.time(d, false); }).join(' · ') + '</small></span>'
           : '<span class="h-ttc-none">None due</span>') +
         '</div>';
     }).join('') + '</div>';

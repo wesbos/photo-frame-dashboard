@@ -54,8 +54,10 @@
     if (!T || Date.now() - T.fetched > STALE) return [];
     var now = Date.now();
     return T.stops.map(function (s) {
+      var next = s.times.filter(function (t) { return t > now - 30000; }).slice(0, 3);
       return Object.assign({}, s, {
-        mins: s.times.filter(function (t) { return t > now - 30000; }).slice(0, 3).map(function (t) { return Math.max(0, Math.floor((t - now) / 60000)); })
+        mins: next.map(function (t) { return Math.max(0, Math.floor((t - now) / 60000)); }),
+        at: next.map(function (t) { return new Date(t); })
       });
     });
   };
