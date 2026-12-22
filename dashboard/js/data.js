@@ -7,7 +7,6 @@ window.DATA = (function () {
     // The one calendar's colour (family.json "calendarColor"), as the CSS variables want it.
     cal: { color: '#2D5BFF', rgb: '45 91 255', ink: '#FFFFFF' },
     events: [], // { id, title, start, end, allDay, loc, notes, travel }
-    busyExtras: [],
     // Dinner plans (js/mealplan.js): newest week first, plus lookups by YYYY-MM-DD.
     plans: [],
     dinners: {},

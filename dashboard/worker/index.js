@@ -5,7 +5,7 @@
 //   /<key>/calendar    live events from your calendar, as JSON
 //   /<key>/meals       the dinner plans around today, as JSON
 //   /<key>/photos      the photos in your Google Photos shared albums, as JSON
-//   /<key>/route       POST: driving (live traffic) or walking time between two addresses
+//   /<key>/route       POST: driving time with live traffic, or a streetcar/bus ride time (route.js)
 // The meal-planning agent writes plans through /api/meal-plan with its own token (see
 // MEAL-PLAN-API.md). Any other path answers 404.
 //

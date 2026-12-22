@@ -1,6 +1,7 @@
 // Travel times from Google's Routes API, for the frame's morning leave-by countdowns.
-// The frame POSTs { mode: "DRIVE" | "WALK", from: "<address>", to: "<address>" }; the Worker asks
-// Google (driving with live traffic) and answers { minutes, typical }.
+// The frame POSTs { mode: "DRIVE", from: "<address>", to: "<address>" }; the Worker asks Google
+// (live traffic) and answers { minutes, typical }. WALK works the same way, but the dashboard
+// doesn't use it: walking times are fixed in family.json.
 // For a streetcar or bus ride: { mode: "TRANSIT", from, to, route: "504", departAt: "<ISO time>" }
 // answers { minutes, dep, arr } for that line's ride, stop to stop.
 // Answers are cached: driving for 4 minutes, transit for 10, walking for a day.
