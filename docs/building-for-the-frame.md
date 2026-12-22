@@ -236,6 +236,29 @@ The frame runs for weeks unattended, with no keyboard and no way to press reload
    frame to confirm that it comes back on its own. Unplug it rather than `adb reboot`, which hangs
    on many PF1007L units.
 
+### Check LAN activity from a Windows dashboard host
+
+When the frame opens the dashboard over Wi-Fi, run this from the repository root
+on the Windows computer that serves it. Use the frame's LAN address and the
+port the frame connects to. This check does not apply to USB forwarding.
+
+```powershell
+$frameAddress = Read-Host 'Frame LAN address'
+.\scripts\watch-dashboard-lan.ps1 -Port 5173 -Peer $frameAddress -Seconds 60
+```
+
+Leave the dashboard open and choose a window long enough to cover multiple
+expected poll intervals. The summary reports only the number of samples and
+distinct new TCP connections seen in the Established state. Connections opened
+before the window and those seen only in TIME_WAIT are excluded. The script
+reads the host's TCP table and makes no connections of its own.
+
+Multiple observed connections confirm repeated TCP activity, which can include
+assets or reloads. To confirm that polling reached a specific endpoint, check
+the server's access log for repeated successful requests to that path during the
+same window. A zero count is inconclusive when HTTP reuses connections, requests
+finish between samples, or a proxy terminates the connection on a different host.
+
 ## Do not change on the frame
 
 The site should need no changes to the frame. An agent that builds the site should not:
