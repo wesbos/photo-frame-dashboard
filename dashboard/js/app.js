@@ -189,8 +189,8 @@
     return {
       sunrise: d.sunrise, sunset: d.sunset,
       daylight: light != null ? Math.floor(light / 60) + ' h ' + (light % 60) + ' min' : '',
-      // Rounded to whole minutes; under 30 seconds reads as "about the same".
-      change: delta == null ? '' : Math.abs(delta) < 0.5 ? 'about the same as yesterday'
+      // Rounded to whole minutes; under 30 seconds isn't worth saying, so it shows nothing.
+      change: delta == null || Math.abs(delta) < 0.5 ? ''
         : Math.round(Math.abs(delta)) + ' min ' + (delta > 0 ? 'more' : 'less') + ' than yesterday',
       gaining: delta != null && delta >= 0.5
     };
