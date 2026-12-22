@@ -87,6 +87,8 @@ This table is about WebView 106 (the PF1007L). For the one WebView 113 unit test
 | Feature | Status |
 | --- | --- |
 | `oklch()`, `oklab()`, `color-mix()` | Not in Chrome 106 (observed: Tailwind v4 colours break) |
+| A fallback line before a `color-mix()` that contains `var()` (`background: var(--panel); background: color-mix(in srgb, var(--panel) 85%, transparent);`) | Does not fall back (observed on a [102K A33](frameo-102k-a33.md#unit-5-sold-as-maxangel-m-102k-amazon-us-windows-host)). A declaration with `var()` passes parsing, so the `color-mix()` line wins, then is invalid at computed-value time and drops the whole property: the element had no background at all. Put `color-mix()` rules inside `@supports (color: color-mix(in srgb, red 50%, blue)) { … }` instead |
+| A flex container inside a `<button>` that is itself `display: flex; flex-direction: column` | The inner container did not stretch to the button's width (observed on the same unit: 2 px wide inside a 260 px button), so a row of colour swatches vanished. `width: 100%` on it fixed it. Guess: a `<button>` layout quirk in this Chrome version |
 | **Tailwind CSS v4** | Uses the above for its palette. Use **Tailwind v3**, or plain CSS |
 | CSS nesting (`.a { .b {} }` without a preprocessor) | Not supported (observed). Sass/PostCSS nesting compiled away is fine |
 | `:has()` | Did not work on these units (observed), although Chrome 105+ supports it. Test before relying on it |
@@ -198,7 +200,9 @@ The frame runs for weeks unattended, with no keyboard and no way to press reload
 
 - **Boot:** Wi-Fi is not up when the page first loads, and the clock can be wrong for the first
   minute. Retry every data request with backoff. Do not show a permanent error after one
-  failure.
+  failure. Keep the first retries short: a page bundled with `KIOSK_SITE` loads a few seconds
+  after boot, and on a 102K A33 a weather request that only retried on its 15-minute refresh left
+  the weather blank for 15 minutes after every power cut (observed). Retrying after 30 s fixed it.
 - **Server restarts:** keep showing the last good data, and mark it stale ("updated 12 min
   ago"). Reconnect WebSockets/EventSource automatically.
 - **Memory:** reload the whole page once a day (for example at 3 a.m.) with
