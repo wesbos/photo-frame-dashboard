@@ -9,6 +9,8 @@
   <!-- Only used by BootReceiver, which is disabled until turned on with adb (see its class comment). -->
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <!-- Used by NightReceiver to wake the screen when an optional night schedule ends. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
 
   <application
       android:label="Home HQ"
@@ -57,6 +59,8 @@
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
     </activity-alias>
+    <!-- Alarms for the optional night schedule; nothing fires until one is saved. -->
+    <receiver android:name=".NightReceiver" android:exported="false" />
     <!-- Off by default: opens the kiosk after boot on frames that keep their own Home app. -->
     <receiver
         android:name=".BootReceiver"

@@ -1,13 +1,16 @@
 package com.wesbos.homehq;
 
 import android.app.Activity;
+import android.app.AlarmManager;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
@@ -43,9 +46,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Full-screen kiosk WebView for the Home HQ wall tablet.
@@ -67,6 +73,8 @@ import java.util.Map;
  * - Or keep the vendor Home app and open the kiosk after boot (--ez boot false undoes it; Android 10+
  *   also needs: adb shell appops set com.wesbos.homehq SYSTEM_ALERT_WINDOW allow):
  *     adb shell am start -n com.wesbos.homehq/.MainActivity --ez boot true
+ * - Optional night schedule, saved (--es night off removes it); see applyNightFlag:
+ *     adb shell am start -n com.wesbos.homehq/.MainActivity --es night 00:00-07:00
  * - Wi-Fi with a sign-in page (captive portal): when the dashboard can't load on Wi-Fi, the kiosk
  *   checks for one and shows it, so the terms can be accepted; then it returns to the dashboard.
  */
@@ -77,6 +85,7 @@ public class MainActivity extends Activity {
   static final String PREF_URL = "url";
   static final String PREF_MENU_BUTTON = "menu_button";
   static final String PREF_BOOTANIM_EXIT = "bootanim_exit";
+  static final String PREF_NIGHT = "night";
   static final long EXIT_HOLD_MS = 1500;
   static final int CANCEL_POINTER_IDS = 10; // touch ids 0-9
   static final long RETRY_MS = 5000;
@@ -193,6 +202,7 @@ public class MainActivity extends Activity {
     keepNavigationEnabled();
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+    applyNightFlag(getIntent());
 
     web = new WebView(this);
     WebSettings s = web.getSettings();
@@ -374,6 +384,7 @@ public class MainActivity extends Activity {
     applyBootFlag(intent);
     applyMenuButtonFlag(intent);
     applyBootanimFlag(intent);
+    applyNightFlag(intent);
     String url = urlFrom(intent);
     if (url != null) {
       closePortal();
@@ -817,6 +828,72 @@ public class MainActivity extends Activity {
     boolean debug = intent != null && intent.getBooleanExtra("debug", false);
     WebView.setWebContentsDebuggingEnabled(debug);
     Log.i(TAG, "WebView remote debugging " + (debug ? "ON" : "off"));
+  }
+
+  /**
+   * A saved night schedule, such as "00:00-07:00" (it may cross midnight, e.g. "22:30-06:00").
+   * During the night the kiosk stops holding the screen on, so Android's own screen timeout turns
+   * it off and a tap still wakes it; set a short timeout once with
+   *   adb shell settings put system screen_off_timeout 60000
+   * NightReceiver wakes the screen when the night ends. Alarms are set again on every start, so a
+   * reboot keeps the schedule. Any value that isn't two HH:MM times, such as "off", removes it.
+   */
+  private void applyNightFlag(Intent intent) {
+    SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+    if (intent != null && intent.hasExtra(PREF_NIGHT)) {
+      String value = intent.getStringExtra(PREF_NIGHT);
+      if (parseNight(value) == null) prefs.edit().remove(PREF_NIGHT).apply();
+      else prefs.edit().putString(PREF_NIGHT, value.trim()).apply();
+      Log.i(TAG, "Night schedule saved: " + prefs.getString(PREF_NIGHT, "off"));
+    }
+    AlarmManager alarms = (AlarmManager) getSystemService(ALARM_SERVICE);
+    PendingIntent start = nightAlarm(NightReceiver.ACTION_START);
+    PendingIntent end = nightAlarm(NightReceiver.ACTION_END);
+    alarms.cancel(start);
+    alarms.cancel(end);
+    int[] night = parseNight(prefs.getString(PREF_NIGHT, null));
+    if (night == null) {
+      getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+      return;
+    }
+    Calendar now = Calendar.getInstance();
+    int minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+    boolean asleep = night[0] < night[1]
+        ? minute >= night[0] && minute < night[1]
+        : minute >= night[0] || minute < night[1];
+    if (asleep) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinuteOfDay(night[0]), start);
+    alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinuteOfDay(night[1]), end);
+    Log.i(TAG, "Night schedule: " + (asleep ? "night, screen may sleep" : "day, screen held on"));
+  }
+
+  private PendingIntent nightAlarm(String action) {
+    Intent intent = new Intent(this, NightReceiver.class).setAction(action);
+    return PendingIntent.getBroadcast(this, action.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT);
+  }
+
+  /** "HH:MM-HH:MM" as {start, end} minutes of the day, or null. */
+  static int[] parseNight(String value) {
+    if (value == null) return null;
+    Matcher m = Pattern.compile("(\\d{1,2}):(\\d{2})-(\\d{1,2}):(\\d{2})").matcher(value.trim());
+    if (!m.matches()) return null;
+    int sh = Integer.parseInt(m.group(1)), sm = Integer.parseInt(m.group(2));
+    int eh = Integer.parseInt(m.group(3)), em = Integer.parseInt(m.group(4));
+    if (sh > 23 || eh > 23 || sm > 59 || em > 59) return null;
+    int start = sh * 60 + sm, end = eh * 60 + em;
+    return start == end ? null : new int[] {start, end};
+  }
+
+  /** The next time the clock shows this minute of the day, in milliseconds. */
+  private static long nextMinuteOfDay(int minuteOfDay) {
+    Calendar at = Calendar.getInstance();
+    at.set(Calendar.HOUR_OF_DAY, minuteOfDay / 60);
+    at.set(Calendar.MINUTE, minuteOfDay % 60);
+    at.set(Calendar.SECOND, 0);
+    at.set(Calendar.MILLISECOND, 0);
+    if (at.getTimeInMillis() <= System.currentTimeMillis()) at.add(Calendar.DAY_OF_MONTH, 1);
+    return at.getTimeInMillis();
   }
 
   /** A saved opt-in for panels where the two-finger gesture is unreliable. */
