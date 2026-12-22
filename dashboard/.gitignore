@@ -8,5 +8,7 @@ kiosk/build
 .access-key
 # Local copy of the meal-planning agent's PLAN_TOKEN.
 .plan-token
+# The dashboard's private URL, for `npm run dev` to show live calendar and meals (vite.config.js).
+.dev-worker
 # Your family's real config. Start from public/family.example.json.
 public/family.json

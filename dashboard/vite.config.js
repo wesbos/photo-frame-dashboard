@@ -1,4 +1,18 @@
 import { defineConfig } from 'vite';
+import { existsSync, readFileSync } from 'node:fs';
+
+// `npm run dev` can show the live calendar and meal plans: put the dashboard's private URL
+// (https://<worker>/<ACCESS_KEY>/) in .dev-worker (git-ignored) and the dev server forwards
+// /calendar and /meals to it. Without the file, the page falls back to the example data.
+const devWorkerFile = new URL('./.dev-worker', import.meta.url);
+const devWorker = existsSync(devWorkerFile) ? readFileSync(devWorkerFile, 'utf8').trim().replace(/\/?$/, '/') : '';
+const proxy = {};
+if (devWorker) {
+  const target = new URL(devWorker);
+  for (const path of ['/calendar', '/meals']) {
+    proxy[path] = { target: target.origin, changeOrigin: true, rewrite: () => target.pathname + path.slice(1) };
+  }
+}
 
 // The wall tablet runs Android WebView 106 — keep JS output within Chromium 106.
 // CSS targets chrome61 on purpose: the tablet's WebView rejects 4/8-digit hex colours (#0000,
@@ -12,5 +26,5 @@ export default defineConfig({
     target: 'chrome106',
     cssTarget: 'chrome61',
   },
-  server: { host: true },
+  server: { host: true, proxy },
 });
