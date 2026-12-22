@@ -7,7 +7,7 @@
   function now() {
     var w = App.weatherNow();
     return '<div class="wx-now-main">' +
-      '<span class="wx-now-i">' + App.icon(w.cond, 96) + '</span>' +
+      '<span class="wx-now-i">' + App.wxIcon(w.cond, 96) + '</span>' +
       '<span class="wx-now-t num">' + w.temp + '°</span>' +
       '<span class="wx-now-meta"><b>' + App.esc(D.location.name || '') + ' · ' + w.label + '</b>' +
       '<span>High ' + w.hi + '° · Low ' + w.lo + '°' + (w.feels != null && w.feels !== w.temp ? ' · Feels ' + w.feels + '°' : '') + '</span></span>' +
@@ -20,13 +20,10 @@
   function hours() {
     var list = App.hourly(12);
     if (!list.length) return '';
-    var tmin = Math.min.apply(null, list.map(function (h) { return h.t; }));
-    var tmax = Math.max.apply(null, list.map(function (h) { return h.t; }));
     return '<div class="label">Next 12 hours</div><div class="wx-hours">' + list.map(function (h) {
-      var lift = tmax === tmin ? 0 : Math.round((h.t - tmin) / (tmax - tmin) * 14);
       return '<div class="wx-hr' + (h.p >= 50 ? ' is-wet' : '') + '">' +
         '<span class="wx-hr-l">' + h.label + '</span>' +
-        '<span class="wx-hr-i" style="transform:translateY(' + -lift + 'px)">' + App.icon(h.c, 34) + '</span>' +
+        '<span class="wx-hr-i">' + App.wxIcon(h.c, 34) + '</span>' +
         '<b class="num">' + h.t + '°</b>' +
         '<span class="wx-bar"><i style="height:' + h.p + '%"></i></span>' +
         '<span class="wx-hr-p">' + h.p + '%</span></div>';
@@ -49,7 +46,7 @@
       var name = isToday ? 'Today' : App.sameDay(d.date, App.addDays(today, 1)) ? 'Tomorrow' : App.fmt.day(d.date);
       return '<div class="wx-day' + (isToday ? ' is-today' : '') + (d.p >= 50 && WET[d.c] ? ' is-wet' : '') + '">' +
         '<div class="wx-day-h"><b>' + name + '</b><small>' + App.fmt.monthShort(d.date) + ' ' + d.date.getDate() + '</small></div>' +
-        '<span class="wx-day-i">' + App.icon(d.c, 64) + '</span>' +
+        '<span class="wx-day-i">' + App.wxIcon(d.c, 64) + '</span>' +
         '<div class="wx-day-t num"><b>' + d.hi + '°</b><span>' + d.lo + '°</span></div>' +
         '<div class="wx-day-p">' + App.icon('drop', 20) + '<b>' + d.p + '%</b></div>' +
         '<span class="wx-bar wx-bar--h"><i style="width:' + d.p + '%"></i></span>' +

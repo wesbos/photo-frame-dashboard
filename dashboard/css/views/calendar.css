@@ -23,7 +23,7 @@
 .day-head .num { font-size: 30px; line-height: .9; }
 .day-head b { font-size: 17px; font-weight: 800; font-stretch: 80%; text-transform: uppercase; letter-spacing: .05em; }
 .day-head small { margin-left: auto; font-size: var(--fs-min); color: var(--mute); font-weight: 700; text-transform: uppercase; }
-.day-head.is-today { background: var(--ink); color: var(--paper); border-radius: 12px 12px 0 0; padding-top: 8px; }
+.day-head.is-today { background: var(--solid); color: var(--on-solid); border-radius: 12px 12px 0 0; padding-top: 8px; }
 
 .allday { display: grid; grid-template-columns: 64px 1fr; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); flex: none; }
 .allday .gutter { font-size: 12px; padding-right: 6px; line-height: 1.1; }
@@ -50,7 +50,7 @@
 .lanes--3 { grid-template-columns: repeat(3, 1fr); }
 .lanes--1 { grid-template-columns: 1fr; }
 .lane { position: relative; border-left: 1px solid var(--line); }
-.lane.is-today { background: rgba(17, 17, 17, .03); }
+.lane.is-today { background: rgb(var(--ink-rgb) / .04); }
 /* One wide column: bigger titles, location on the same line as the time. */
 .lanes--1 .ev-title { font-size: 21px; padding-right: 0; }
 .lanes--1 .ev-meta { font-size: 16px; }
@@ -112,7 +112,7 @@
 .wk-head { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 10px 8px; border-bottom: 5px solid var(--ink); text-align: left; }
 .wk-head b { font-size: 18px; font-weight: 800; font-stretch: 80%; text-transform: uppercase; letter-spacing: .06em; }
 .wk-head .num { font-size: 32px; line-height: .9; }
-.wk-head.is-today { background: var(--ink); color: var(--paper); border-radius: 12px 12px 0 0; }
+.wk-head.is-today { background: var(--solid); color: var(--on-solid); border-radius: 12px 12px 0 0; }
 
 /* A bar across days (week band, 3-day all-day row) */
 .wk-bar, .ad.bar {
@@ -168,12 +168,12 @@
 .mo-ev b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mo-ev.is-past { opacity: .5; }
 .mo-more { flex: none; font-size: 12px; line-height: 16px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); padding-left: 12px; }
-.mo-list.is-today .mo-ev i, .mo-list.is-today .mo-more { color: var(--paper); opacity: .8; }
-.mo-list.is-today { color: var(--paper); }
+.mo-list.is-today .mo-ev i, .mo-list.is-today .mo-more { color: var(--on-solid); opacity: .8; }
+.mo-list.is-today { color: var(--on-solid); }
 .mo-list.is-out { opacity: .4; }
 .mo-cell .num { font-size: 24px; line-height: 1; }
 .mo-cell.is-out { opacity: .35; }
-.mo-cell.is-today { background: var(--ink); color: var(--paper); }
+.mo-cell.is-today { background: var(--solid); color: var(--on-solid); }
 .mo-dots { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
 .mo-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
 .mo-cell.is-today .mo-dots i[style*="--c:#111111"] { background: var(--paper); }

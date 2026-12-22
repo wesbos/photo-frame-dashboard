@@ -81,6 +81,8 @@
     size = size || 24;
     return '<svg class="i ' + (cls || '') + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (window.ICONS[name] || '') + '</svg>';
   };
+  // A weather icon in colour (blue rain, yellow sun…): base.css colours its parts per theme.
+  App.wxIcon = function (name, size) { return App.icon(name, size, 'wx-i wx-i--' + name); };
   // CSS variables for the calendar's colour (--c, --c-rgb, --c-ink), used by every event block.
   App.calStyle = function () { var c = D.cal; return '--c:' + c.color + ';--c-rgb:' + c.rgb + ';--c-ink:' + c.ink; };
 

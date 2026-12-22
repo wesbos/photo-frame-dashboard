@@ -29,7 +29,7 @@
 .h-wx-extra small { font-size: 15px; font-weight: 600; color: var(--mute); }
 .h-wx-chips { display: flex; gap: 6px; }
 .h-wx-chip { height: 26px; padding: 0 10px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 800; background: var(--paper-2); white-space: nowrap; }
-.h-wx-chip.is-alert { background: #E4007C; color: #fff; }
+.h-wx-chip.is-alert { background: var(--hot); color: var(--on-hot); }
 .h-wx-say { flex: none; font-family: var(--serif); font-size: 22px; line-height: 1.3; margin: 2px 0 0; padding-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .h-wx-say b { font-weight: 400; font-style: italic; }
 /* 12 hours, hour by hour; the % row shows the chance of rain or snow when it's 30% or more */
@@ -38,14 +38,14 @@
 .h-hr-l { font-size: 13px; font-weight: 800; font-stretch: 75%; color: var(--mute); text-transform: uppercase; white-space: nowrap; }
 .h-hr-i { height: 26px; display: grid; place-items: center; }
 .h-hr b { font-weight: 800; font-stretch: 70%; white-space: nowrap; }
-.h-hr-p { height: 15px; font-size: 13px; font-weight: 800; font-stretch: 70%; color: #1F6FEB; }
-.h-hr.is-wet .h-hr-i { color: #1F6FEB; }
+.h-hr-p { height: 15px; font-size: 13px; font-weight: 800; font-stretch: 70%; color: var(--rain); }
+.h-hr.is-wet .h-hr-i { color: var(--rain); }
 
 /* ---- today's all-day events, under the date */
 .h-allday { display: flex; align-items: center; gap: 6px; margin-top: 8px; min-width: 0; }
 .h-sum-chip {
   flex: 0 1 auto; min-width: 0; height: 28px; padding: 0 10px; border-radius: 8px; text-align: left;
-  background: var(--ink); color: var(--paper);
+  background: var(--solid); color: var(--on-solid);
   font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .h-allday small { flex: none; font-size: var(--fs-min); color: var(--mute); font-weight: 700; }
@@ -56,9 +56,9 @@
 /* ---- weekday mornings: leave-by countdowns */
 .h-ttc-slot { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .h-go { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
-.h-go-c { display: flex; align-items: center; gap: 14px; height: 72px; padding: 0 16px; border-radius: var(--r-s); background: var(--ink); color: var(--paper); min-width: 0; }
-.h-go-c.is-soon { background: #F2B100; color: var(--ink); }
-.h-go-c.is-now { background: #E4007C; color: #fff; }
+.h-go-c { display: flex; align-items: center; gap: 14px; height: 72px; padding: 0 16px; border-radius: var(--r-s); background: var(--solid); color: var(--on-solid); min-width: 0; }
+.h-go-c.is-soon { background: var(--soon); color: var(--on-soon); }
+.h-go-c.is-now { background: var(--hot); color: var(--on-hot); }
 .h-go-n { flex: none; display: flex; flex-direction: column; line-height: 1.1; }
 .h-go-n b { font-size: 14px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .h-go-n small { font-size: 22px; font-weight: 800; }
@@ -91,7 +91,7 @@
 .h-hero-foot { margin-top: auto; display: flex; align-items: center; gap: 14px; }
 .h-hero-count { font-size: 150px; line-height: .78; letter-spacing: -.04em; text-align: right; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
 .h-hero-count small { font-size: 22px; letter-spacing: .1em; text-transform: uppercase; font-stretch: 80%; margin-top: 10px; }
-.h-hero--empty { background: var(--ink); color: var(--paper); flex-direction: column; justify-content: center; }
+.h-hero--empty { background: var(--solid); color: var(--on-solid); flex-direction: column; justify-content: center; }
 /* flex: none, or the column squeezes the title and its overflow:hidden cuts the second line */
 .h-hero--empty .h-hero-title { white-space: normal; font-size: 50px; line-height: 1.05; flex: none; padding-bottom: 4px; }
 
@@ -142,15 +142,15 @@
 .h-out-wx > small { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
 .h-out-meal { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 12px; border-radius: var(--r-s); background: var(--paper); text-align: left; font-size: 17px; }
 .h-out-meal span { min-width: 0; display: flex; flex-direction: column; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
-.h-out-meal small { font-size: 14px; color: #B0006A; font-weight: 700; white-space: normal; }
+.h-out-meal small { font-size: 14px; color: var(--warn-ink); font-weight: 700; white-space: normal; }
 
 /* ---- evening: dinner as the hero, tomorrow on the side */
-.h-hero--dinner { background: var(--ink); color: var(--paper); text-align: left; }
+.h-hero--dinner { background: var(--solid); color: var(--on-solid); text-align: left; }
 .h-hero--dinner .h-hero-title { white-space: normal; font-size: 64px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin: 6px 0 4px; }
 .h-hero--dinner .label { display: flex; align-items: center; gap: 8px; }
 .h-hero--dinner .h-hero-meta { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; line-height: 1.3; }
-.h-hero--dinner .pill { background: rgba(255, 255, 255, .14); color: var(--paper); }
-.h-hero--dinner.is-warn .h-hero-meta { color: #FFB3D9; opacity: 1; }
+.h-hero--dinner .pill { background: rgb(var(--on-solid-rgb) / .14); color: var(--on-solid); }
+.h-hero--dinner.is-warn .h-hero-meta { color: var(--warn-on-solid); opacity: 1; }
 .h-tm { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; }
 .h-tm-wx { display: flex; align-items: center; gap: 10px; }
 .h-tm-wx b { font-size: 26px; }
@@ -167,7 +167,7 @@
 .h-tm-rest button:first-child { border-top: 0; }
 .h-tm-rest span { font-size: 16px; font-weight: 800; color: var(--ink-2); }
 .h-tm-rest b { font-size: 19px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.h-tm-go { margin-top: auto; display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: var(--r-s); background: var(--ink); color: var(--paper); font-size: 20px; }
+.h-tm-go { margin-top: auto; display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: var(--r-s); background: var(--solid); color: var(--on-solid); font-size: 20px; }
 .h-tm-go small { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin-left: -6px; }
 .h-tm-go b { font-weight: 800; }
 .h-tm-go.is-off { background: var(--paper); color: var(--ink); }
@@ -188,13 +188,13 @@
 .h-dinner {
   flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px;
   width: 100%; padding: 18px 22px; border-radius: var(--r-s); text-align: left;
-  background: var(--ink); color: var(--paper); overflow: hidden;
+  background: var(--solid); color: var(--on-solid); overflow: hidden;
 }
 /* line-height leaves room for descenders (g, y): the two-line clamp clips at the line box */
 .h-dinner b { flex: none; font-size: 52px; line-height: 1.12; font-weight: 400; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.h-dinner small { font-size: 14px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
-.h-dinner span { font-size: 18px; line-height: 1.3; color: rgba(255, 255, 255, .82); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-.h-dinner.is-warn span { color: #FFB3D9; }
+.h-dinner small { font-size: 14px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--on-solid-2); }
+.h-dinner span { font-size: 18px; line-height: 1.3; color: var(--on-solid-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.h-dinner.is-warn span { color: var(--warn-on-solid); }
 .h-dinner:active, .h-prep:active { transform: scale(.985); }
 .h-soon-row em { flex: none; margin-left: auto; font-style: normal; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; border: 2px dashed var(--ink-2); border-radius: 8px; padding: 2px 7px; }
 .h-week { display: flex; flex-direction: column; gap: 6px; }

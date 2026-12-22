@@ -34,7 +34,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   line-height: 1.2;
   display: flex; align-items: center; gap: 6px;
 }
-.label--light { color: rgba(255, 255, 255, .72); }
+.label--light { color: var(--on-solid-2); }
 .label--on { color: var(--c-ink); opacity: .8; }
 
 /* ---------------------------------------------------------------- stage (800 tall; width set by fit() in app.js, min 1280) */
@@ -65,7 +65,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   color: var(--ink-2);
   position: relative;
 }
-.rail-item.is-active { background: var(--ink); color: var(--paper); }
+.rail-item.is-active { background: var(--solid); color: var(--on-solid); }
 .rail-item:active { background: var(--paper-2); }
 .rail-item.is-active:active { background: var(--ink-2); }
 .rail-clock { margin-top: auto; padding: 10px 0; text-align: center; line-height: 1; position: relative; overflow: hidden; }
@@ -104,7 +104,7 @@ button.card:active, .h-hero:active, .h-photo:active { transform: scale(.985); }
   font-size: 18px; font-weight: 800; font-stretch: 75%; letter-spacing: .06em; text-transform: uppercase;
 }
 .btn:active { transform: scale(.96); }
-.btn--solid { background: var(--ink); color: var(--paper); }
+.btn--solid { background: var(--solid); color: var(--on-solid); }
 .btn--ghost { background: transparent; }
 .is-hidden { visibility: hidden; }
 
@@ -117,7 +117,7 @@ button.card:active, .h-hero:active, .h-photo:active { transform: scale(.985); }
 .fab {
   width: 72px; height: 72px; flex: none;
   display: grid; place-items: center;
-  border-radius: 50%; background: var(--ink); color: var(--paper);
+  border-radius: 50%; background: var(--solid); color: var(--on-solid);
 }
 .fab:active { transform: scale(.9); }
 
@@ -127,13 +127,13 @@ button.card:active, .h-hero:active, .h-photo:active { transform: scale(.985); }
   font-size: 17px; font-weight: 800; font-stretch: 75%; letter-spacing: .05em; text-transform: uppercase;
   color: var(--ink-2); white-space: nowrap; text-align: center;
 }
-.seg button.is-on { background: var(--ink); color: var(--paper); }
+.seg button.is-on { background: var(--solid); color: var(--on-solid); }
 .seg button .num { font-size: 19px; opacity: .6; margin-left: 4px; }
 .seg--dark { background: rgba(255, 255, 255, .1); }
-.seg--dark button { color: rgba(255, 255, 255, .75); }
+.seg--dark button { color: var(--on-solid-2); }
 .seg--dark button.is-on { background: var(--paper); color: var(--ink); }
 .seg--glass { background: rgba(0, 0, 0, .35); }
-.seg--glass button { color: rgba(255, 255, 255, .85); }
+.seg--glass button { color: var(--on-solid-2); }
 .seg--glass button.is-on { background: #fff; color: var(--ink); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -143,7 +143,7 @@ button.card:active, .h-hero:active, .h-photo:active { transform: scale(.985); }
   border-radius: 999px; background: var(--paper-2);
   font-size: 18px; font-weight: 700;
 }
-.chip.is-on { background: var(--ink); color: var(--paper); }
+.chip.is-on { background: var(--solid); color: var(--on-solid); }
 .chip--ghost { background: transparent; border: 2px solid var(--line); }
 .evs .chip, .chip[style] { background: rgb(var(--c-rgb) / .14); padding-left: 6px; }
 
@@ -153,7 +153,7 @@ button.card:active, .h-hero:active, .h-photo:active { transform: scale(.985); }
   background: rgba(0, 0, 0, .22); color: inherit;
   font-size: 17px; font-weight: 800; font-stretch: 80%; letter-spacing: .06em; text-transform: uppercase;
 }
-.pill--soon { background: var(--ink); color: #fff; }
+.pill--soon { background: var(--solid); color: var(--on-solid); }
 .pill--alert { background: #fff; color: var(--alert); }
 .pulse { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
 
@@ -166,7 +166,7 @@ button.card:active, .h-hero:active, .h-photo:active { transform: scale(.985); }
   pointer-events: auto;
   min-height: 72px; max-width: 760px; padding: 0 10px 0 24px;
   display: flex; align-items: center; gap: 14px;
-  background: var(--ink); color: #fff; border-radius: 20px;
+  background: var(--solid); color: var(--on-solid); border-radius: 20px;
   font-size: 20px; position: relative; overflow: hidden;
   box-shadow: 0 18px 40px rgba(0, 0, 0, .25);
   transform: translateY(140%);
@@ -200,9 +200,50 @@ button.card:active, .h-hero:active, .h-photo:active { transform: scale(.985); }
 .sheet-x {
   position: absolute; right: 14px; top: 14px; z-index: 2;
   width: var(--tap); height: var(--tap); border-radius: 50%;
-  display: grid; place-items: center; background: rgba(0, 0, 0, .08);
+  display: grid; place-items: center; background: rgb(var(--ink-rgb) / .08);
 }
 .sheet-pad { padding: 34px 36px 32px; }
+
+/* ---------------------------------------------------------------- weather icons in colour (App.wxIcon)
+   Clouds stay in the text colour; the sun, moon, rain, snow, lightning and fog get the theme's colours. */
+.wx-i--sun, .wx-i--partly path:nth-child(-n+2), .wx-i--storm path:nth-child(2) { stroke: var(--wx-sun); }
+.wx-i--moon { stroke: var(--wx-moon); }
+.wx-i--rain path:nth-child(2) { stroke: var(--rain); }
+.wx-i--snow path:nth-child(2) { stroke: var(--wx-snow); }
+.wx-i--fog path:nth-child(2) { stroke: var(--mute); }
+/* on the strong block (today's card) the colours would clash, so it stays one colour */
+.wx-day.is-today .wx-i, .wx-day.is-today .wx-i path { stroke: currentColor; }
+
+/* ---------------------------------------------------------------- settings (gear under the rail clock) */
+.rail-settings { height: 44px; display: grid; place-items: center; color: var(--mute); }
+.rail-settings:active { background: var(--paper-2); color: var(--ink); }
+.rail-clock { padding-bottom: 4px; }
+.sheet--settings { width: 900px; }
+.st .sheet-h { margin-bottom: 8px; }
+.st-sec { margin: 18px 0 10px; }
+.st-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.st-theme { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 10px 10px 12px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); text-align: left; }
+.st-theme.is-on { box-shadow: inset 0 0 0 3px var(--ink); }
+.st-theme:active { transform: scale(.97); }
+.st-name { display: flex; flex-direction: column; gap: 2px; padding: 0 4px; }
+.st-name b { font-size: 18px; font-weight: 800; }
+.st-name small { font-size: 14px; color: var(--mute); }
+.st-check { position: absolute; right: 18px; bottom: 16px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--paper); }
+/* the little picture of a theme */
+.st-pv { display: flex; height: 112px; border-radius: 12px; overflow: hidden; }
+.st-pv-rail { width: 22px; flex: none; display: flex; flex-direction: column; gap: 5px; padding: 8px 4px; border-right: 2px solid; }
+.st-pv-rail i { height: 12px; border-radius: 3px; }
+.st-pv-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 1.3fr 1fr; grid-template-rows: 1fr auto; gap: 7px; padding: 8px; }
+.st-pv-hero { grid-row: 1 / 3; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; justify-content: space-between; }
+.st-pv-hero b { font-family: var(--serif); font-weight: 400; font-size: 30px; line-height: 1; }
+.st-pv-hero em { display: block; height: 6px; width: 70%; border-radius: 3px; }
+.st-pv-card { border-radius: 8px; padding: 7px; display: flex; flex-direction: column; gap: 5px; }
+.st-pv-card i { height: 10px; border-radius: 3px; }
+.st-pv-dots { display: flex; gap: 5px; }
+.st-pv-dots i { width: 12px; height: 12px; border-radius: 50%; }
+.st-foot { display: flex; align-items: center; gap: 18px; margin-top: 24px; }
+.st-foot .btn { min-height: 52px; padding: 0 20px; font-size: 15px; flex: none; }
+.st-foot small { font-size: 14px; color: var(--mute); line-height: 1.35; }
 .sheet-h { font-size: 52px; line-height: 1; margin: 6px 0 22px; }
 .sheet-p { font-size: 20px; color: var(--ink-2); margin: -8px 0 24px; }
 .sheet-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 26px; }
@@ -218,7 +259,7 @@ button.card:active, .h-hero:active, .h-photo:active { transform: scale(.985); }
   transform: translateY(-130%); opacity: 0;
 }
 .banner.is-in { transform: none; opacity: 1; }
-.banner--ink { background: var(--ink); color: #fff; }
+.banner--ink { background: var(--solid); color: var(--on-solid); }
 .banner-text { flex: 1; display: flex; flex-direction: column; }
 .banner-text b { font-size: 24px; font-weight: 800; font-stretch: 80%; }
 .banner-text span { font-size: 17px; opacity: .8; }
@@ -228,7 +269,7 @@ button.card:active, .h-hero:active, .h-photo:active { transform: scale(.985); }
   background: rgba(0, 0, 0, .1);
 }
 .banner--ink .banner-btn { background: rgba(255, 255, 255, .12); }
-.banner-btn--solid { background: var(--ink); color: #fff; }
+.banner-btn--solid { background: var(--solid); color: var(--on-solid); }
 .banner--ink .banner-btn--solid { background: #fff; color: var(--ink); }
 
 /* ---------------------------------------------------------------- takeovers */
@@ -276,7 +317,7 @@ button.card:active, .h-hero:active, .h-photo:active { transform: scale(.985); }
 .demo.is-open { pointer-events: auto; background: rgba(0, 0, 0, .3); }
 .demo-panel {
   position: absolute; right: 0; top: 0; bottom: 0; width: 460px; padding: 28px;
-  background: var(--ink); color: #fff; overflow: auto;
+  background: var(--solid); color: var(--on-solid); overflow: auto;
   transform: translateX(100%);
 }
 .demo.is-open .demo-panel { transform: none; }

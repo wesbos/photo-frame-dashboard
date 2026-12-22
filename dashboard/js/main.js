@@ -6,6 +6,8 @@ import '@fontsource/instrument-serif/400-italic.css';
 import './icons.js';
 import './data.js';
 import './app.js';
+import './theme.js';
+import './settings.js';
 import './system.js';
 import './weather.js';
 import './mealplan.js';

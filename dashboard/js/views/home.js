@@ -40,10 +40,8 @@
   function weather() {
     var w = App.weatherNow();
     var hours = App.hourly(12);
-    var tmin = Math.min.apply(null, hours.map(function (h) { return h.t; }));
-    var tmax = Math.max.apply(null, hours.map(function (h) { return h.t; }));
     return '<div class="h-wx-top" data-go="weather">' +
-      '<span class="h-wx-icon">' + App.icon(w.cond, 60) + '</span>' +
+      '<span class="h-wx-icon">' + App.wxIcon(w.cond, 60) + '</span>' +
       '<span class="h-wx-temp num">' + w.temp + '°</span>' +
       '<span class="h-wx-meta"><b>' + App.esc(D.location.name || '') + ' · ' + w.label + '</b><span>H ' + w.hi + '°  L ' + w.lo + '°' +
       (w.feels != null && w.feels !== w.temp ? '  Feels ' + w.feels + '°' : '') + '</span></span>' +
@@ -51,9 +49,8 @@
       '</div>' +
       '<div class="h-wx-say"><b>' + w.summary + '.</b> ' + w.advice + '.' + (w.stale ? ' <small class="h-wx-stale">(' + w.stale + ')</small>' : '') + '</div>' +
       '<div class="h-wx-hours">' + hours.map(function (h) {
-        var lift = tmax === tmin ? 0 : Math.round((h.t - tmin) / (tmax - tmin) * 8);
         return '<div class="h-hr' + (h.p >= 50 ? ' is-wet' : '') + '"><span class="h-hr-l">' + h.label + '</span>' +
-          '<span class="h-hr-i" style="transform:translateY(' + -lift + 'px)">' + App.icon(h.c, 22) + '</span><b>' + h.t + '°</b>' +
+          '<span class="h-hr-i">' + App.wxIcon(h.c, 22) + '</span><b>' + h.t + '°</b>' +
           '<span class="h-hr-p">' + (h.p >= 30 ? h.p + '%' : '') + '</span></div>';
       }).join('') + '</div>';
   }
@@ -198,7 +195,7 @@
     var W = D.weather, day = W && W.days && W.days[0], uv = App.uvToday();
     var today = App.dayStart(App.now()), dn = App.dinnerOn(today), warn = App.fridgeWarning(dn);
     var facts = [];
-    if (day) facts.push('<span>' + App.icon(day.c, 26) + '<b class="num">' + day.hi + '° / ' + day.lo + '°</b></span>');
+    if (day) facts.push('<span>' + App.wxIcon(day.c, 26) + '<b class="num">' + day.hi + '° / ' + day.lo + '°</b></span>');
     if (day && day.p >= 30) facts.push('<span>' + App.icon('drop', 22) + '<b>' + day.p + '%</b> ' + (day.snow >= 0.5 ? 'snow' : 'rain') + '</span>');
     if (uv && uv.max >= 3) facts.push('<span>' + App.icon('sun', 22) + '<b>UV ' + uv.max + '</b></span>');
     return '<div class="label">' + App.icon('door', 18) + 'Out the door</div>' +
@@ -242,7 +239,7 @@
     var ad = App.allDayOn(day), first = timed[0], rest = timed.slice(1, 4);
     var dn = App.dinnerOn(day), prep = App.prepOn(day);
     return '<div class="label">Tomorrow · ' + App.fmt.day(day) + '</div>' +
-      (wd ? '<div class="h-tm-wx" data-go="weather">' + App.icon(wd.c, 34) + '<b class="num">' + wd.hi + '° / ' + wd.lo + '°</b>' +
+      (wd ? '<div class="h-tm-wx" data-go="weather">' + App.wxIcon(wd.c, 34) + '<b class="num">' + wd.hi + '° / ' + wd.lo + '°</b>' +
         '<span>' + (wd.p >= 30 ? wd.p + '% ' + (wd.snow >= 0.5 ? 'snow' : 'rain') : 'Dry') + (wd.sunrise ? ' · sunrise ' + App.fmt.time(wd.sunrise) : '') + '</span></div>' : '') +
       (ad.length ? '<div class="h-allday">' + ad.slice(0, 2).map(function (e) {
         return '<button class="h-sum-chip" data-ev="' + e.id + '">' + App.esc(e.title) + '</button>';

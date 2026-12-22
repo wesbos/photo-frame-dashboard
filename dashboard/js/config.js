@@ -127,6 +127,9 @@
       var rgb = hexRgb(cfg.calendarColor);
       D.cal = { color: cfg.calendarColor, rgb: rgb.join(' '), ink: inkFor(rgb) };
     }
+    // The theme may have its own calendar colour; family.json's is Paper's (js/theme.js).
+    D.calBase = D.cal;
+    if (App.applyTheme) App.applyTheme();
     typedEvents = events(cfg.events);
     D.events = typedEvents.slice();
     // Show the last calendar we fetched straight away (e.g. after a reboot, before Wi-Fi is up).

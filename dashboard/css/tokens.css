@@ -10,6 +10,27 @@
   --mute: #7A756B;
   --line: #D6CFC0;
 
+  /* The strong block (hero card, today, selected) and what sits on it. js/theme.js sets
+     all of these per theme; these are the Paper theme's values, used until it runs. */
+  --solid: #111111;
+  --on-solid: #F2EEE6;
+  --on-solid-rgb: 242 238 230;
+  --on-solid-2: #B8B3A9;
+  --hot: #E4007C;
+  --hot-rgb: 228 0 124;
+  --on-hot: #FFFFFF;
+  --soon: #F2B100;
+  --on-soon: #111111;
+  --rain: #1F6FEB;
+  --rain-rgb: 31 111 235;
+  --rain-on-solid: #8DB4FF;
+  --warn-ink: #B0006A;
+  --warn-on-solid: #FFB3D9;
+  /* weather icon colours */
+  --wx-sun: #F2B100;
+  --wx-moon: #6B5FB5;
+  --wx-snow: #5FA3D9;
+
   /* signal colours */
   --alert: #E5261E;
   --alert-rgb: 229 38 30;
