@@ -86,7 +86,7 @@
   overflow: hidden; position: relative;
 }
 .h-hero-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.h-hero-title { font-size: 72px; line-height: .95; margin: 8px 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-hero-title { font-size: 72px; line-height: 1.12; margin: 0 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .h-hero-meta { font-size: 19px; opacity: .88; }
 .h-hero-foot { margin-top: auto; display: flex; align-items: center; gap: 14px; }
 .h-hero-count { font-size: 150px; line-height: .78; letter-spacing: -.04em; text-align: right; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
@@ -139,7 +139,8 @@
   width: 100%; padding: 18px 22px; border-radius: var(--r-s); text-align: left;
   background: var(--ink); color: var(--paper); overflow: hidden;
 }
-.h-dinner b { font-size: 52px; line-height: 1; font-weight: 400; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* line-height leaves room for descenders (g, y): the two-line clamp clips at the line box */
+.h-dinner b { flex: none; font-size: 52px; line-height: 1.12; font-weight: 400; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .h-dinner small { font-size: 14px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
 .h-dinner span { font-size: 18px; line-height: 1.3; color: rgba(255, 255, 255, .82); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .h-dinner.is-warn span { color: #FFB3D9; }
