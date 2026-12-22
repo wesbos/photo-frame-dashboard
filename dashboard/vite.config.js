@@ -5,6 +5,9 @@ import { defineConfig } from 'vite';
 // #ffffffbf) even though Chrome 106 should support them, and a newer target lets the minifier
 // rewrite transparent/rgba() into that form. Verified on-device with CSS.supports().
 export default defineConfig({
+  // Relative URLs, so the same build works at the Worker's private path (/<key>/) and at the
+  // kiosk's bundled address (http://127.0.0.1:8765/).
+  base: './',
   build: {
     target: 'chrome106',
     cssTarget: 'chrome61',

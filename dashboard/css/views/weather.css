@@ -1,0 +1,54 @@
+/* Weather — now (top), next 12 hours (middle card), 7 days (bottom). 1156 × 752, no scrolling. */
+.wx { height: 100%; display: grid; grid-template-rows: 150px 236px minmax(0, 1fr); gap: 18px; }
+.wx-wait { display: grid; place-items: center; font-size: 40px; color: var(--mute); grid-row: 1 / -1; }
+
+.wx-now { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; border-bottom: 3px solid var(--ink); padding-bottom: 12px; }
+.wx-now-main { display: flex; align-items: center; gap: 16px; }
+.wx-now-t { font-size: 120px; line-height: .8; letter-spacing: -.04em; }
+.wx-now-meta { display: flex; flex-direction: column; gap: 4px; font-size: 19px; }
+.wx-now-meta b { font-weight: 800; font-stretch: 80%; text-transform: uppercase; letter-spacing: .06em; font-size: 18px; }
+.wx-now-meta span { color: var(--ink-2); }
+.wx-now-say { font-size: 30px; line-height: 1.15; text-align: right; max-width: 460px; }
+.wx-now-say small { font-family: var(--sans); font-size: var(--fs-min); color: var(--mute); }
+
+.wx-mid { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; padding-bottom: 12px; }
+.wx-hours { flex: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.wx-hr { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; border-left: 1px solid var(--line); }
+.wx-hr:first-child { border-left: 0; }
+.wx-hr-l { font-size: 15px; font-weight: 800; font-stretch: 75%; color: var(--mute); text-transform: uppercase; }
+.wx-hr-i { height: 50px; display: grid; place-items: end center; }
+.wx-hr b { font-size: 28px; line-height: 1; }
+.wx-hr-p { font-size: 14px; font-weight: 800; font-stretch: 75%; color: #1F6FEB; }
+.wx-hr.is-wet .wx-hr-i { color: #1F6FEB; }
+
+/* chance-of-precipitation bars */
+.wx-bar { display: flex; align-items: flex-end; width: 12px; height: 46px; border-radius: 6px; background: rgba(31, 111, 235, .12); overflow: hidden; margin-top: 4px; }
+.wx-bar i { display: block; width: 100%; background: #1F6FEB; border-radius: 6px; }
+.wx-bar--h { width: 100%; height: 8px; margin-top: 0; }
+.wx-bar--h i { height: 100%; }
+.wx-day.is-today .wx-bar { background: rgba(255, 255, 255, .22); }
+.wx-day.is-today .wx-bar i { background: #8DB4FF; }
+
+.wx-week { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.wx-days { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; min-height: 0; }
+.wx-day {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0;
+  padding: 14px 12px 12px; border-radius: var(--r); background: var(--card);
+}
+.wx-day.is-today { background: var(--ink); color: var(--paper); }
+.wx-day-h { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.wx-day-h b { font-size: 18px; font-weight: 800; font-stretch: 80%; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.wx-day-h small { font-size: var(--fs-min); color: var(--mute); font-weight: 600; }
+.wx-day.is-today .wx-day-h small { color: rgba(255, 255, 255, .7); }
+.wx-day-i { height: 66px; display: grid; place-items: center; }
+.wx-day.is-wet .wx-day-i { color: #1F6FEB; }
+.wx-day.is-today.is-wet .wx-day-i { color: #8DB4FF; }
+.wx-day-t { display: flex; align-items: baseline; gap: 8px; }
+.wx-day-t b { font-size: 40px; line-height: 1; }
+.wx-day-t span { font-size: 24px; color: var(--mute); }
+.wx-day.is-today .wx-day-t span { color: rgba(255, 255, 255, .7); }
+.wx-day-p { display: flex; align-items: center; gap: 4px; color: #1F6FEB; margin-top: auto; }
+.wx-day.is-today .wx-day-p { color: #8DB4FF; }
+.wx-day-p b { font-size: 22px; font-weight: 800; font-stretch: 80%; }
+.wx-day-a { min-height: 18px; font-size: 14px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.wx-day.is-today .wx-day-a { color: rgba(255, 255, 255, .8); }

@@ -1,0 +1,117 @@
+{
+  "_readme": "Copy this file to family.json (same folder) and edit it. family.json is git-ignored, so your plans stay off GitHub. Dates are YYYY-MM-DD, times are 24-hour HH:MM.",
+
+  "location": {
+    "name": "Toronto",
+    "latitude": 43.6532,
+    "longitude": -79.3832,
+    "timezone": "America/Toronto"
+  },
+
+  "_calendarColor": "The colour of every event. The events themselves come from your calendar's .ics link, served by the Cloudflare Worker (see worker/index.js).",
+  "calendarColor": "#2D5BFF",
+
+  "_events": "Optional extras typed in by hand, shown alongside the calendar. One-off: date (+ endDate for several all-day days). Weekly: repeat + days, optional from/until. Optional: start/end (no start = all day), where, notes, travel (minutes to get there).",
+  "events": [
+    { "title": "Garbage + recycling night", "repeat": "weekly", "days": ["tue"], "allDay": true },
+    { "title": "Swim lessons", "repeat": "weekly", "days": ["sat"], "start": "10:00", "end": "10:45", "where": "Wellesley Pool", "travel": 15 },
+    { "title": "Dentist", "date": "2026-12-23", "start": "11:00", "end": "11:45", "where": "Bright Smiles Dental", "travel": 15, "notes": "Bring the insurance card." },
+    { "title": "Winter break", "date": "2026-12-24", "endDate": "2027-01-04", "allDay": true }
+  ],
+
+  "weekStart": "sun",
+
+  "meals": {
+    "sun": [{ "meal": "Dinner", "recipe": "roast-chicken" }],
+    "mon": [{ "meal": "Lunch", "recipe": "turkey-chili" }, { "meal": "Dinner", "recipe": "salmon-rice-bowls" }],
+    "tue": [{ "meal": "Lunch", "recipe": "turkey-chili" }, { "meal": "Dinner", "recipe": "chicken-tray-bake" }],
+    "wed": [{ "meal": "Lunch", "recipe": "salmon-rice-bowls" }, { "meal": "Dinner", "recipe": "turkey-chili" }],
+    "thu": [{ "meal": "Lunch", "recipe": "chicken-tray-bake" }, { "meal": "Dinner", "recipe": "salmon-rice-bowls" }],
+    "fri": [{ "meal": "Dinner", "name": "Pizza night", "notes": "Not prepped — order in or make dough fresh." }],
+    "sat": [{ "meal": "Dinner", "recipe": "chicken-tray-bake" }]
+  },
+
+  "recipes": {
+    "turkey-chili": {
+      "name": "Turkey chili",
+      "serves": 6,
+      "time": "45 min",
+      "reheat": "Microwave 3 min, stir halfway. Keeps 4 days in the fridge.",
+      "ingredients": [
+        "1 kg lean ground turkey",
+        "1 onion, diced",
+        "2 bell peppers, diced",
+        "3 cloves garlic",
+        "2 tbsp chili powder",
+        "1 tsp cumin",
+        "1 can (796 ml) crushed tomatoes",
+        "2 cans kidney beans, rinsed",
+        "Salt and pepper"
+      ],
+      "steps": [
+        "Brown the turkey in a large pot, breaking it up. Set aside.",
+        "Soften the onion and peppers, about 6 minutes. Add garlic and spices for 1 minute.",
+        "Return the turkey, add tomatoes and beans. Simmer 25 minutes.",
+        "Season, cool, and portion into 6 containers."
+      ],
+      "notes": "Top with cheddar, green onion or a spoon of yogurt."
+    },
+    "salmon-rice-bowls": {
+      "name": "Salmon rice bowls",
+      "serves": 4,
+      "time": "35 min",
+      "reheat": "Eat salmon cold or warm 60–90 s. Add cucumber after reheating.",
+      "ingredients": [
+        "4 salmon fillets",
+        "2 cups jasmine rice",
+        "3 tbsp soy sauce",
+        "1 tbsp maple syrup",
+        "1 tsp sesame oil",
+        "2 cups broccoli florets",
+        "1 cucumber, sliced",
+        "Sesame seeds"
+      ],
+      "steps": [
+        "Cook the rice.",
+        "Whisk soy sauce, maple syrup and sesame oil. Brush over the salmon.",
+        "Roast salmon and broccoli at 425°F for 12–14 minutes.",
+        "Divide rice, salmon and broccoli into containers. Pack cucumber separately."
+      ]
+    },
+    "chicken-tray-bake": {
+      "name": "Chicken + veg tray bake",
+      "serves": 4,
+      "time": "50 min",
+      "reheat": "Oven 350°F for 12 min, or microwave 2–3 min.",
+      "ingredients": [
+        "8 boneless chicken thighs",
+        "4 potatoes, cubed",
+        "2 carrots, sliced",
+        "1 red onion, wedges",
+        "3 tbsp olive oil",
+        "1 tsp smoked paprika",
+        "1 tsp dried oregano",
+        "1 lemon"
+      ],
+      "steps": [
+        "Heat oven to 425°F.",
+        "Toss everything except the lemon with oil, spices, salt and pepper.",
+        "Spread on two sheet pans. Roast 35–40 minutes, turning once.",
+        "Squeeze lemon over, cool and portion."
+      ]
+    },
+    "roast-chicken": {
+      "name": "Sunday roast chicken",
+      "serves": 4,
+      "time": "1 hr 30 min",
+      "reheat": "Leftover meat goes into Monday's lunches.",
+      "ingredients": ["1 whole chicken (about 1.8 kg)", "1 lemon", "4 cloves garlic", "Butter", "Fresh thyme"],
+      "steps": [
+        "Heat oven to 425°F. Pat the chicken dry.",
+        "Stuff with lemon, garlic and thyme. Rub with butter and salt.",
+        "Roast about 1 hr 15 min, until the thigh reads 165°F.",
+        "Rest 15 minutes before carving."
+      ]
+    }
+  }
+}

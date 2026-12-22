@@ -10,7 +10,12 @@
     "deploy": "vite build && wrangler deploy"
   },
   "devDependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
     "vite": "^8.3.1",
     "wrangler": "^4.145.0"
+  },
+  "dependencies": {
+    "ical.js": "^2.2.1"
   }
 }

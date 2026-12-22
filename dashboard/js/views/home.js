@@ -11,46 +11,48 @@
 
   function weather() {
     var w = App.weatherNow();
-    var hours = App.hourly(7);
+    var hours = App.hourly(12);
     var tmin = Math.min.apply(null, hours.map(function (h) { return h.t; }));
     var tmax = Math.max.apply(null, hours.map(function (h) { return h.t; }));
-    return '<div class="h-wx-top">' +
+    return '<div class="h-wx-top" data-go="weather">' +
       '<span class="h-wx-icon">' + App.icon(w.cond, 60) + '</span>' +
       '<span class="h-wx-temp num">' + w.temp + '°</span>' +
-      '<span class="h-wx-meta"><b>' + w.label + '</b><span>H ' + w.hi + '°  L ' + w.lo + '°</span></span>' +
+      '<span class="h-wx-meta"><b>' + App.esc(D.location.name || '') + ' · ' + w.label + '</b><span>H ' + w.hi + '°  L ' + w.lo + '°' +
+      (w.feels != null && w.feels !== w.temp ? '  Feels ' + w.feels + '°' : '') + '</span></span>' +
       '</div>' +
-      '<div class="h-wx-say"><b>' + w.summary + '.</b> ' + w.advice + '.</div>' +
+      '<div class="h-wx-say"><b>' + w.summary + '.</b> ' + w.advice + '.' + (w.stale ? ' <small class="h-wx-stale">(' + w.stale + ')</small>' : '') + '</div>' +
       '<div class="h-wx-hours">' + hours.map(function (h) {
         var lift = tmax === tmin ? 0 : Math.round((h.t - tmin) / (tmax - tmin) * 8);
         return '<div class="h-hr' + (h.p >= 50 ? ' is-wet' : '') + '"><span class="h-hr-l">' + h.label + '</span>' +
-          '<span class="h-hr-i" style="transform:translateY(' + -lift + 'px)">' + App.icon(h.c, 22) + '</span><b>' + h.t + '°</b></div>';
+          '<span class="h-hr-i" style="transform:translateY(' + -lift + 'px)">' + App.icon(h.c, 22) + '</span><b>' + h.t + '°</b>' +
+          '<span class="h-hr-p">' + (h.p >= 30 ? h.p + '%' : '') + '</span></div>';
       }).join('') + '</div>';
   }
 
-  function presence() {
-    return D.people.map(function (p) {
-      var sub = p.home ? 'Home' : (p.eta ? '<b>ETA ' + p.eta + ' min</b>' : p.status);
-      return '<div class="h-who' + (p.home ? ' is-home' : '') + '" style="' + App.pstyle(p) + '">' +
-        App.avatar(p, 36, p.home ? '' : 'avatar--away') +
-        '<span><b>' + p.name + '</b><small>' + sub + '</small></span></div>';
-    }).join('');
+  // How much is left today, plus today's all-day events.
+  function summary() {
+    var now = App.now();
+    var left = App.timedOn(now).filter(function (e) { return e.end > now; }).length;
+    var ad = App.allDayOn(now);
+    return '<div class="label">Today</div>' +
+      '<div class="h-sum-n"><b class="num">' + (left || '—') + '</b><span>' +
+      (left ? (left === 1 ? 'event left' : 'events left') : 'Nothing left on the calendar') + '</span></div>' +
+      (ad.length ? '<div class="h-sum-ad">' + ad.slice(0, 2).map(function (e) {
+        return '<button class="h-sum-chip" data-ev="' + e.id + '">' + App.esc(e.title) + '</button>';
+      }).join('') + (ad.length > 2 ? '<small>+' + (ad.length - 2) + ' more all day</small>' : '') + '</div>' : '');
   }
 
   function hero() {
     var e = App.nextEvent(), now = App.now();
     if (!e) {
-      var tomorrow = App.timedOn(App.addDays(now, 1))[0];
+      // Tomorrow's events are listed in the agenda underneath.
       return '<div class="h-hero h-hero--empty" data-go="calendar">' +
         '<div class="label label--light">Rest of today</div>' +
         '<div class="h-hero-title serif">Nothing else scheduled.<br><i>Enjoy the quiet.</i></div>' +
-        (tomorrow ? '<div class="h-hero-meta">Tomorrow starts with <b>' + App.esc(tomorrow.title) + '</b> at ' + App.fmt.time(tomorrow.start) + '</div>' : '') +
         '</div>';
     }
-    var p = App.evColor(e);
     var mins = (e.start - now) / 60000;
     var leave = (App.leaveBy(e) - now) / 60000;
-    var who = e.people.map(function (id) { return App.person(id).name; });
-    var whoText = App.isFamily(e) ? 'Everyone' : who.join(' + ');
     var big = mins < 100
       ? '<div class="h-hero-count num">' + Math.round(mins) + '<small>min</small></div>'
       : '<div class="h-hero-count num">' + App.fmt.time(e.start, false) + '<small>' + App.fmt.ampm(e.start) + '</small></div>';
@@ -60,91 +62,68 @@
         ? '<span class="pill pill--alert"><i class="pulse"></i>Leave now</span>'
         : '<span class="pill' + (leave <= 15 ? ' pill--soon' : '') + '">' + App.icon('car', 20) + 'Leave in ' + App.fmt.mins(leave) + '</span>';
     }
-    return '<button class="h-hero" style="' + App.pstyle(p) + '" data-ev="' + e.id + '">' +
+    return '<button class="h-hero" style="' + App.calStyle() + '" data-ev="' + e.id + '">' +
       '<div class="h-hero-main">' +
-      '  <div class="label label--on">Next up · ' + App.esc(whoText) + '</div>' +
+      '  <div class="label label--on">Next up</div>' +
       '  <div class="h-hero-title serif">' + App.esc(e.title) + '</div>' +
-      '  <div class="h-hero-meta">' + App.fmt.range(e.start, e.end) + (e.loc ? ' · ' + App.esc(e.loc) : '') + '</div>' +
-      '  <div class="h-hero-foot">' + (e.people.length > 1 ? App.dots(e.people, 22) : '') + leavePill + '</div>' +
+      '  <div class="h-hero-meta">' + App.fmt.range(e.start, e.end) + (App.place(e) ? ' · ' + App.esc(App.place(e)) : '') + '</div>' +
+      '  <div class="h-hero-foot">' + leavePill + '</div>' +
       '</div>' + big + '</button>';
   }
 
-  function lanes() {
-    var now = App.now();
-    return D.people.map(function (p) {
-      var list = App.timedOn(now, p.id).filter(function (e) { return e.end > now; });
-      var shown = list.slice(0, 3), more = list.length - shown.length;
-      return '<div class="h-lane" style="' + App.pstyle(p) + '">' +
-        '<div class="h-lane-head">' + App.avatar(p, 30) + '<b>' + p.name + '</b></div>' +
-        (list.length ? shown.map(function (e) {
-          var cur = e.start <= now;
-          return '<button class="h-ev' + (cur ? ' is-now' : '') + '" data-ev="' + e.id + '">' +
-            '<span class="h-ev-t">' + (cur ? 'Now' : App.fmt.time(e.start, false)) + '</span>' +
-            '<span class="h-ev-n">' + App.esc(e.title) + '</span></button>';
-        }).join('') : '<div class="h-free serif"><i>Free</i> the rest of the day</div>') +
-        (more > 0 ? '<button class="h-more" data-go="calendar">+' + more + ' more</button>' : '') +
-        '</div>';
-    }).join('');
+  // The rest of today as one list (what's on now, then what's after the hero's event). When the
+  // day is done it shows tomorrow instead.
+  var AGENDA_ROWS = 4;
+  function agenda() {
+    var now = App.now(), next = App.nextEvent();
+    var list = App.timedOn(now).filter(function (e) { return e.end > now && e !== next; });
+    var head = 'Later today', day = now;
+    if (!list.length && !next) { day = App.addDays(App.dayStart(now), 1); list = App.timedOn(day); head = 'Tomorrow'; }
+    var shown = list.slice(0, AGENDA_ROWS), more = list.length - shown.length;
+    return '<div class="label">' + head + '</div>' +
+      (shown.length ? '<div class="h-ag-list" style="' + App.calStyle() + '">' + shown.map(function (e) {
+        var cur = e.start <= now;
+        return '<button class="h-ag' + (cur ? ' is-now' : '') + '" data-ev="' + e.id + '">' +
+          '<span class="h-ag-t num">' + (cur ? 'Now' : App.fmt.time(e.start, false) + '<small>' + App.fmt.ampm(e.start) + '</small>') + '</span>' +
+          '<span class="h-ag-n">' + App.esc(e.title) + '</span>' +
+          '<span class="h-ag-m">' + (cur ? App.untilText(e) : App.fmt.mins((e.end - e.start) / 60000)) + (App.place(e) ? ' · ' + App.esc(App.place(e)) : '') + '</span>' +
+          '</button>';
+      }).join('') + '</div>' : '<div class="h-free serif"><i>Nothing else</i> on the calendar</div>') +
+      (more > 0 ? '<button class="h-more" data-day="' + (+App.dayStart(day)) + '">+' + more + ' more</button>' : '');
   }
 
-  function ring(done, total, size) {
-    var r = size / 2 - 5, c = 2 * Math.PI * r, f = total ? done / total : 0;
-    return '<svg class="ring" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">' +
-      '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" class="ring-bg"/>' +
-      '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" class="ring-fg" stroke-dasharray="' + (c * f) + ' ' + c + '" transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/></svg>';
+  // Today's meals, each with its reheat line. Tapping one opens its recipe in Meals.
+  function meals() {
+    var today = App.dayStart(App.now()), list = App.mealsOn(today), next = App.nextMealIndex(today);
+    return '<div class="label">' + App.icon('utensils', 18) + 'Today’s meals</div>' +
+      (list.length ? '<div class="h-meal-list">' + list.map(function (m, i) {
+        var r = m.recipe;
+        return '<button class="h-meal' + (i === next ? ' is-next' : '') + '" data-meal="' + i + '">' +
+          '<small>' + App.esc(m.slot) + '</small>' +
+          '<b class="serif">' + App.esc(m.name) + '</b>' +
+          '<span>' + App.esc(r && r.reheat ? r.reheat : (m.notes || (r ? 'Tap for the recipe' : ''))) + '</span></button>';
+      }).join('') + '</div>' : '<div class="h-free serif"><i>Nothing planned</i> for today</div>');
   }
-  App.ring = ring;
 
-  function chores() {
-    var r = App.currentRoutine();
-    var who = D.people.map(function (p) { return p.id; }).concat(['any']);
-    return '<div class="label">Chores · ' + r.name + '</div><div class="h-rings">' + who.map(function (id) {
-      var list = D.chores.filter(function (c) { return c.r === r.id && c.who === id; });
-      if (!list.length) return '';
-      var done = list.filter(function (c) { return c.done; }).length;
-      var p = App.person(id);
-      return '<div class="h-ring' + (done === list.length ? ' is-done' : '') + '" style="' + App.pstyle(p) + '">' + ring(done, list.length, 64) +
-        '<b class="num">' + (done === list.length ? '✓' : done + '/' + list.length) + '</b><span>' + (id === 'any' ? 'Anyone' : p.name) + '</span></div>';
+  // The next three days' last meal of the day (usually dinner).
+  function comingUp() {
+    var today = App.dayStart(App.now());
+    return '<div class="label">Coming up</div><div class="h-soon">' + [1, 2, 3].map(function (i) {
+      var d = App.addDays(today, i), list = App.mealsOn(d), last = list[list.length - 1];
+      return '<button class="h-soon-row" data-meal-day="' + (+d) + '" data-meal-i="' + Math.max(0, list.length - 1) + '">' +
+        '<b>' + App.fmt.rel(d) + '</b><span>' + (last ? App.esc(last.name) : '<i class="serif">Nothing planned</i>') + '</span></button>';
     }).join('') + '</div>';
-  }
-
-  function shopping() {
-    var open = D.groceries.filter(function (g) { return !g.done; });
-    var recent = open.slice(-3).reverse();
-    return '<div class="label">Shopping</div>' +
-      '<div class="h-stat"><span class="num">' + open.length + '</span><small>items to get</small></div>' +
-      '<ul class="h-recent">' + recent.map(function (g) {
-        return '<li><i></i>' + App.esc(g.name) + '</li>';
-      }).join('') + '</ul>';
-  }
-
-  function status() {
-    var lights = D.devices.filter(function (d) { return d.type === 'light' && d.on; }).length;
-    var unlocked = D.devices.filter(function (d) { return d.type === 'lock' && !d.locked; });
-    var garage = D.devices.filter(function (d) { return d.type === 'garage'; })[0];
-    var secure = !unlocked.length && garage.state === 'closed';
-    var secText = secure ? 'All locked' : (garage.state !== 'closed' ? 'Garage open' : unlocked[0].name + ' unlocked');
-    return '<div class="label">Home</div>' +
-      '<div class="h-st-row">' + App.icon('bulb', 24) + '<b class="num">' + lights + '</b><span>lights on</span></div>' +
-      '<div class="h-st-row' + (secure ? '' : ' is-warn') + '">' + App.icon(secure ? 'lock' : 'unlock', 24) + '<span>' + secText + '</span></div>' +
-      '<div class="h-st-row">' + App.icon('thermo', 24) + '<b class="num">' + D.climate.current + '°</b><span>inside</span></div>';
   }
 
   function paint() {
     var el = V.el;
     el.querySelector('.h-clock').innerHTML = clock();
     el.querySelector('.h-weather').innerHTML = weather();
-    el.querySelector('.h-presence').innerHTML = presence();
+    el.querySelector('.h-summary').innerHTML = summary();
     el.querySelector('.h-hero-slot').innerHTML = hero();
-    el.querySelector('.h-lanes').innerHTML = lanes();
-    el.querySelector('.h-chores').innerHTML = chores();
-    el.querySelector('.h-shop').innerHTML = shopping();
-    el.querySelector('.h-status').innerHTML = status();
-  }
-
-  function photoCaption(s) {
-    var m = App.photoMeta(s.photos[0]);
-    V.el.querySelector('.h-photo-cap').innerHTML = '<b>' + (m.onThisDay ? 'On this day · ' : '') + m.kicker + '</b><span>' + App.esc(m.place) + '</span>';
+    el.querySelector('.h-agenda').innerHTML = agenda();
+    el.querySelector('.h-meals').innerHTML = meals();
+    el.querySelector('.h-week').innerHTML = comingUp();
   }
 
   App.register('home', {
@@ -154,33 +133,42 @@
         el.innerHTML = '<div class="home">' +
           '<div class="h-clock" data-go="calendar"></div>' +
           '<div class="h-weather"></div>' +
-          '<div class="h-presence"></div>' +
-          '<div class="h-main"><div class="h-hero-slot"></div><div class="h-lanes" style="grid-template-columns:repeat(' + D.people.length + ',1fr)"></div></div>' +
+          '<div class="h-summary"></div>' +
+          '<div class="h-main"><div class="h-hero-slot"></div><div class="h-agenda"></div></div>' +
           '<div class="h-side">' +
-          '  <button class="h-photo" data-go="photos"><div class="h-photo-stage"></div><div class="h-photo-cap"></div></button>' +
-          '  <button class="h-chores card" data-go="tasks"></button>' +
-          '  <div class="h-duo"><button class="h-shop card" data-go="shopping"></button><button class="h-status card" data-go="control"></button></div>' +
+          '  <div class="h-meals card"></div>' +
+          '  <div class="h-week card"></div>' +
           '</div></div>';
         el.addEventListener('click', function (e) {
           var ev = e.target.closest('[data-ev]');
           if (ev) { App.eventSheet(App.findEvent(ev.dataset.ev)); return; }
+          var m = e.target.closest('[data-meal]');
+          if (m) { App.go('meals', { rerender: true, day: +App.dayStart(App.now()), idx: +m.dataset.meal }); return; }
+          var s = e.target.closest('[data-meal-day]');
+          if (s) { App.go('meals', { rerender: true, day: +s.dataset.mealDay, idx: +s.dataset.mealI }); return; }
+          var d = e.target.closest('[data-day]');
+          if (d) { App.go('calendar', { rerender: true, day: +d.dataset.day }); return; }
           var g = e.target.closest('[data-go]');
           if (g) App.go(g.dataset.go);
         });
-        V.slides = new App.Slideshow(el.querySelector('.h-photo-stage'), { layout: 'cover', captions: false, interval: 12000, onChange: photoCaption });
       }
       paint();
-      V.slides.start();
-    },
-    resume: function () { V.slides.start(); },
-    hide: function () { if (V.slides) V.slides.stop(); }
+    }
   });
-  // Every minute: just the clock and next-up countdown (cheap, even while hidden). Weather on the hour.
+  // Every minute: the clock, the next-up countdown and the agenda (events end and drop off).
+  // Meals on the hour, weather whenever a new forecast arrives.
   App.on('minute', function (n) {
     if (!V.el || !V.el.firstChild) return;
     V.el.querySelector('.h-clock').innerHTML = clock();
     V.el.querySelector('.h-hero-slot').innerHTML = hero();
-    if (n.getMinutes() === 0) { V.el.querySelector('.h-weather').innerHTML = weather(); V.el.querySelector('.h-lanes').innerHTML = lanes(); }
+    V.el.querySelector('.h-agenda').innerHTML = agenda();
+    V.el.querySelector('.h-summary').innerHTML = summary();
+    if (n.getMinutes() === 0) {
+      V.el.querySelector('.h-weather').innerHTML = weather();
+      V.el.querySelector('.h-meals').innerHTML = meals();
+      if (n.getHours() === 0) V.el.querySelector('.h-week').innerHTML = comingUp();
+    }
   });
+  App.on('weather', function () { if (V.el && V.el.firstChild) V.el.querySelector('.h-weather').innerHTML = weather(); });
   App.on('data', function () { if (App.current === 'home') paint(); });
 })();

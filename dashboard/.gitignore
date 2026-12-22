@@ -2,3 +2,9 @@ node_modules
 dist
 .wrangler
 kiosk/build
+# Local Worker secrets for `wrangler dev` (calendar URLs, access key).
+.dev.vars
+# Local copy of the Worker's ACCESS_KEY (Cloudflare can't show a secret back).
+.access-key
+# Your family's real config. Start from public/family.example.json.
+public/family.json

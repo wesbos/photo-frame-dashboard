@@ -42,6 +42,8 @@
     },
     ampm: function (d) { return d.getHours() >= 12 ? 'PM' : 'AM'; },
     range: function (a, b) {
+      // Over several days: "1:00 PM – Wednesday 2:00 PM".
+      if (!App.sameDay(a, new Date(+b - 1))) return App.fmt.time(a) + ' – ' + App.fmt.rel(b) + ' ' + App.fmt.time(b);
       var same = App.fmt.ampm(a) === App.fmt.ampm(b);
       return (same ? App.fmt.time(a, false) : App.fmt.time(a)) + ' – ' + App.fmt.time(b);
     },
@@ -65,28 +67,13 @@
   };
   App.esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
-  // ------------------------------------------------------------ icons + people
+  // ------------------------------------------------------------ icons + calendar colour
   App.icon = function (name, size, cls) {
     size = size || 24;
     return '<svg class="i ' + (cls || '') + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (window.ICONS[name] || '') + '</svg>';
   };
-  App.person = function (id) {
-    if (id === 'family' || id === 'any') return D.family;
-    for (var i = 0; i < D.people.length; i++) if (D.people[i].id === id) return D.people[i];
-    return D.family;
-  };
-  App.pstyle = function (p) {
-    if (typeof p === 'string') p = App.person(p);
-    return '--c:' + p.color + ';--c-rgb:' + p.rgb + ';--c-ink:' + p.ink;
-  };
-  App.avatar = function (p, size, cls) {
-    if (typeof p === 'string') p = App.person(p);
-    size = size || 48;
-    return '<span class="avatar ' + (cls || '') + '" style="' + App.pstyle(p) + ';width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * 0.46) + 'px">' + (p.id === 'family' ? '★' : p.name[0]) + '</span>';
-  };
-  App.dots = function (ids, size) {
-    return '<span class="dots">' + ids.map(function (id) { return '<i style="' + App.pstyle(id) + (size ? ';width:' + size + 'px;height:' + size + 'px' : '') + '"></i>'; }).join('') + '</span>';
-  };
+  // CSS variables for the calendar's colour (--c, --c-rgb, --c-ink), used by every event block.
+  App.calStyle = function () { var c = D.cal; return '--c:' + c.color + ';--c-rgb:' + c.rgb + ';--c-ink:' + c.ink; };
 
   // ------------------------------------------------------------ calendar helpers
   App.events = function () {
@@ -96,19 +83,27 @@
     if (App.calMode === 'empty') list = list.filter(function (e) { return e.allDay || !App.sameDay(e.start, today); });
     return list;
   };
-  App.isFamily = function (e) { return e.people.length >= D.people.length; };
-  App.evColor = function (e) { return App.isFamily(e) ? D.family : App.person(e.people[0]); };
-  App.timedOn = function (day, pid) {
+  App.timedOn = function (day) {
     var s = App.dayStart(day), e = App.addDays(s, 1);
     return App.events().filter(function (ev) {
-      return !ev.allDay && ev.start < e && ev.end > s && (!pid || ev.people.indexOf(pid) > -1);
+      return !ev.allDay && ev.start < e && ev.end > s;
     }).sort(function (a, b) { return a.start - b.start || b.end - a.end; });
   };
-  App.allDayOn = function (day, pid) {
+  App.allDayOn = function (day) {
     var s = App.dayStart(day), e = App.addDays(s, 1);
     return App.events().filter(function (ev) {
-      return ev.allDay && ev.start < e && ev.end > s && (!pid || ev.people.indexOf(pid) > -1);
+      return ev.allDay && ev.start < e && ev.end > s;
     });
+  };
+  // "until 2:00 PM", or "until Wednesday 2:00 PM" for an event that ends on another day.
+  App.untilText = function (e) {
+    var last = new Date(+e.end - 1);
+    return 'until ' + (App.sameDay(last, App.now()) ? '' : App.fmt.rel(last) + ' ') + App.fmt.time(e.end);
+  };
+  // Where to show for an event's location: a meeting link reads as "Video call".
+  App.place = function (e) {
+    if (!e.loc) return '';
+    return /^(https?:\/\/|www\.)|meet\.google|zoom\.us|teams\.microsoft|webex\.com/i.test(e.loc) ? 'Video call' : e.loc;
   };
   App.leaveBy = function (e) { return e.travel ? new Date(+e.start - e.travel * 60000) : e.start; };
   // The next thing someone needs to act on: earliest upcoming "leave by" today.
@@ -122,39 +117,43 @@
     return App.events().filter(function (e) { return e.id === id; })[0];
   };
 
-  // ------------------------------------------------------------ chores + weather helpers
-  App.currentRoutine = function () {
-    var h = App.now().getHours();
-    for (var i = 0; i < D.routines.length; i++) if (h >= D.routines[i].from && h < D.routines[i].to) return D.routines[i];
-    return D.routines[2];
-  };
+  // ------------------------------------------------------------ weather helpers
+  // D.weather comes from js/weather.js (Open-Meteo). Until the first fetch lands it is null, and
+  // weatherNow() returns a placeholder the views can draw without special cases.
+  var WX_LABELS = { sun: 'Sunny', moon: 'Clear', partly: 'Partly cloudy', cloud: 'Overcast', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorms' };
+  function upcoming() {
+    var W = D.weather, now = App.now(), hr = new Date(now); hr.setMinutes(0, 0, 0);
+    return W ? W.hours.filter(function (h) { return h.time >= hr; }) : [];
+  }
   App.weatherNow = function () {
-    var W = D.weather, h = App.now().getHours();
-    var rainAt = -1;
-    for (var i = h; i < 24; i++) if (W.p[i] >= 50) { rainAt = i; break; }
-    var summary, advice;
-    if (rainAt === h) {
-      var stop = h; while (stop < 24 && W.p[stop] >= 50) stop++;
-      summary = 'Rain until ' + App.fmt.hour(new Date(2000, 0, 1, stop));
-      advice = 'Umbrella weather';
-    } else if (rainAt > -1) {
-      summary = 'Rain from ' + App.fmt.hour(new Date(2000, 0, 1, rainAt));
-      var soccer = App.timedOn(App.now()).filter(function (e) { return /soccer/i.test(e.title) && e.start > App.now(); })[0];
-      advice = soccer ? 'Pack a rain jacket for soccer' : 'Grab a rain jacket';
+    var W = D.weather;
+    if (!W) return { ready: false, temp: '–', cond: 'cloud', label: 'Weather', hi: '–', lo: '–', feels: null, summary: 'Getting the forecast', advice: 'One moment' };
+    var next = upcoming().slice(0, 12), now = App.now();
+    var wetIdx = -1;
+    for (var i = 0; i < next.length; i++) if (next[i].p >= 50 && (next[i].c === 'rain' || next[i].c === 'snow' || next[i].c === 'storm')) { wetIdx = i; break; }
+    var summary, advice, t = W.now.t;
+    if (wetIdx > -1) {
+      var kind = next[wetIdx].c === 'snow' ? 'Snow' : next[wetIdx].c === 'storm' ? 'Storms' : 'Rain';
+      if (wetIdx === 0) {
+        var stop = 0; while (stop < next.length && next[stop].p >= 50) stop++;
+        summary = kind + (stop < next.length ? ' until ' + App.fmt.hour(next[stop].time) : ' for a while');
+      } else summary = kind + ' from ' + App.fmt.hour(next[wetIdx].time);
+      advice = kind === 'Snow' ? 'Boots and mitts' : 'Grab an umbrella';
     } else {
-      summary = W.t[h] < 12 ? 'Clear and cool' : 'Dry all day';
-      advice = W.t[h] < 12 ? 'Jacket weather' : 'Light layers';
+      summary = 'Dry for the next ' + next.length + ' hours';
+      advice = t <= -10 ? 'Bundle up, it’s bitter' : t <= 0 ? 'Hat and gloves' : t < 10 ? 'Jacket weather' : t < 18 ? 'Light layers' : 'T-shirt weather';
     }
-    var labels = { sun: 'Sunny', moon: 'Clear', partly: 'Partly cloudy', cloud: 'Overcast', rain: 'Rain' };
-    return { temp: W.t[h], cond: W.c[h], label: labels[W.c[h]], hi: W.hi, lo: W.lo, summary: summary, advice: advice, hour: h };
+    var age = (now - W.fetched) / 60000;
+    return {
+      ready: true, temp: W.now.t, cond: W.now.c, label: WX_LABELS[W.now.c] || '', hi: W.hi, lo: W.lo, feels: W.now.feels,
+      summary: summary, advice: advice, stale: age > 90 ? 'as of ' + App.fmt.time(new Date(W.fetched)) : ''
+    };
   };
   App.hourly = function (count) {
-    var W = D.weather, h = App.now().getHours(), out = [];
-    for (var i = 0; i < count; i++) {
-      var x = (h + i) % 24;
-      out.push({ h: x, t: W.t[x], c: W.c[x], p: W.p[x], label: i === 0 ? 'Now' : ((x % 12 || 12) + (x >= 12 ? 'p' : 'a')) });
-    }
-    return out;
+    return upcoming().slice(0, count).map(function (h, i) {
+      var x = h.time.getHours();
+      return { h: x, t: h.t, c: h.c, p: h.p, label: i === 0 ? 'Now' : ((x % 12 || 12) + (x >= 12 ? 'p' : 'a')) };
+    });
   };
 
   // ------------------------------------------------------------ router
@@ -329,11 +328,14 @@
       App.emit('minute', n);
     }
     onIdleTick();
+    // Reload once a day at 3:30 AM to clear slow leaks (the frame runs for weeks unattended).
+    if (n.getHours() === 3 && n.getMinutes() === 30 && Date.now() - bootedAt > 36e5) location.reload();
   }
+  var bootedAt = Date.now();
 
   // ------------------------------------------------------------ boot
+  // Called by js/config.js once the family config has loaded.
   App.start = function () {
-    App.setTime(15, 18); // demo default: a busy weekday afternoon
     fit();
     window.addEventListener('resize', fit);
     // Switch tabs the instant a finger lands (pointerdown), not on release. Keyboard "clicks"
@@ -353,7 +355,5 @@
     setInterval(tick, 1000);
     App.emit('ready');
     refreshStale(1500);
-    setTimeout(function () { App.toast('Tip: press and hold the <b>clock</b> in the sidebar for demo controls', { ms: 6000, icon: 'bolt' }); }, 1200);
   };
-  document.addEventListener('DOMContentLoaded', function () { App.start(); });
 })();

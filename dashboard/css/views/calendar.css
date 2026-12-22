@@ -48,10 +48,12 @@
 }
 .lanes { position: absolute; left: 64px; right: 0; top: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
 .lanes--3 { grid-template-columns: repeat(3, 1fr); }
+.lanes--1 { grid-template-columns: 1fr; }
 .lane { position: relative; border-left: 1px solid var(--line); }
 .lane.is-today { background: rgba(17, 17, 17, .03); }
-.lane-fam { position: absolute; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; }
-.lane-fam .ev { pointer-events: auto; }
+/* One wide column: bigger titles, location on the same line as the time. */
+.lanes--1 .ev-title { font-size: 21px; padding-right: 0; }
+.lanes--1 .ev-meta { font-size: 16px; }
 
 /* event block */
 .ev {
@@ -62,21 +64,16 @@
   text-align: left; z-index: 1;
 }
 .ev:active { transform: scale(.98); }
-.ev-title { font-size: 18px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 30px; }
+.ev-title { font-size: 18px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev-meta { font-size: var(--fs-min); font-weight: 600; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev-meta b { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; vertical-align: bottom; }
 .ev.is-short { flex-direction: row; align-items: center; gap: 8px; padding-top: 0; padding-bottom: 0; }
 .ev.is-short .ev-title { font-size: 16px; padding-right: 0; flex: none; max-width: 60%; }
-.ev.is-short .ev-with { display: none; }
 .ev.is-half.is-short .ev-meta { display: none; }
 .ev.is-half.is-short .ev-title { max-width: 100%; flex: 1; min-width: 0; }
-.ev.is-half .ev-with { display: none; }
 .ev.is-half .ev-title { padding-right: 0; }
 .ev.is-past { opacity: .38; }
 .ev.is-now { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--c); z-index: 2; }
-.ev.is-family { background: var(--ink); color: #fff; }
-.ev-with { position: absolute; right: 8px; top: 9px; }
-.ev-with .dots i { box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 .ev-travel {
   position: absolute; left: 8px; right: 8px; bottom: 100%;
   border-radius: 8px 8px 0 0;
@@ -157,7 +154,6 @@
 .evs-row span { font-size: 16px; color: var(--mute); }
 .evs-leave { color: var(--ink); }
 .evs-leave b { font-weight: 800; }
-.evs-people { flex-direction: row !important; flex-wrap: wrap; gap: 8px; padding: 10px 0; }
 .evs-notes { font-size: 28px; line-height: 1.2; padding-top: 22px; font-style: italic; }
 
 /* ---- add sheet + shared "who" pickers */

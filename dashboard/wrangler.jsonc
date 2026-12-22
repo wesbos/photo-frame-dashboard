@@ -1,8 +1,15 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "home-dashboard",
+  "main": "worker/index.js",
   "compatibility_date": "2026-09-30",
+  // Served at https://home-dashboard.<account>.workers.dev; no per-version preview URLs.
+  "workers_dev": true,
+  "preview_urls": false,
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // The Worker runs first so it can keep everything behind the private ACCESS_KEY path.
+    "run_worker_first": true
   }
 }

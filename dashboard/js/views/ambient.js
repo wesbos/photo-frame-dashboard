@@ -1,25 +1,31 @@
-// Ambient (idle photo frame) and Night (dim red clock) overlays.
+// Ambient (idle: big clock, weather, what's next) and Night (dim red clock) overlays.
 (function () {
   'use strict';
-  var D = window.DATA, $ = App.$;
-  var amb = { show: null }, shiftTimer = null;
+  var $ = App.$;
+  var shiftTimer = null;
+
+  function mealLine(day, prefix) {
+    var list = App.mealsOn(day), m = list[App.nextMealIndex(day)];
+    return m ? prefix + ' ' + m.slot.toLowerCase() + ': <b>' + App.esc(m.name) + '</b>' : '';
+  }
 
   function ambientInfo() {
-    var n = App.now(), w = App.weatherNow(), next = App.nextEvent();
+    var n = App.now(), w = App.weatherNow(), next = App.nextEvent(), meal = mealLine(App.dayStart(n), 'Next');
     return '<div class="amb-clock"><div class="amb-time num">' + App.fmt.time(n, false) + '</div>' +
       '<div class="amb-date">' + App.fmt.day(n) + ', ' + App.fmt.month(n) + ' ' + n.getDate() + '</div></div>' +
       '<div class="amb-right">' +
       '<div class="amb-wx">' + App.icon(w.cond, 44) + '<span class="num">' + w.temp + '°</span><small>' + w.summary + '</small></div>' +
-      (next ? '<div class="amb-next" style="' + App.pstyle(App.evColor(next)) + '"><i></i>' + App.esc(next.title) + ' · ' + App.fmt.time(next.start) + '</div>' : '') +
-      '<div class="amb-who">' + D.people.map(function (p) { return App.avatar(p, 34, p.home ? '' : 'avatar--away'); }).join('') + '</div>' +
+      (next ? '<div class="amb-next" style="' + App.calStyle() + '"><i></i>' + App.esc(next.title) + ' · ' + App.fmt.time(next.start) + '</div>' : '') +
+      (meal ? '<div class="amb-next amb-meal">' + App.icon('utensils', 22) + '<span>' + meal + '</span></div>' : '') +
       '</div>';
   }
   function nightInfo() {
-    var n = App.now(), tomorrow = App.addDays(n, n.getHours() < 6 ? 0 : 1);
+    var n = App.now(), tomorrow = App.addDays(App.dayStart(n), n.getHours() < 6 ? 0 : 1);
     var first = App.timedOn(tomorrow)[0], w = App.weatherNow();
+    var meals = App.mealsOn(tomorrow), m = meals[0];
     return '<div class="nt-time num">' + App.fmt.time(n, false) + '</div>' +
-      '<div class="nt-line">' + App.icon(w.cond, 26) + ' ' + w.temp + '° · ' + (first ? 'First up ' + App.fmt.rel(first.start).toLowerCase() + ': <b>' + App.esc(first.title) + '</b> ' + App.fmt.time(first.start) + ' · ' + App.person(first.people[0]).name : 'Nothing early tomorrow') + '</div>' +
-      '<div class="nt-lock">' + App.icon('lock', 20) + ' House locked · alarm armed</div>';
+      '<div class="nt-line">' + App.icon(w.cond, 26) + ' ' + w.temp + '° · ' + (first ? 'First up ' + App.fmt.rel(first.start).toLowerCase() + ': <b>' + App.esc(first.title) + '</b> ' + App.fmt.time(first.start) :'Nothing early tomorrow') + '</div>' +
+      (m ? '<div class="nt-lock">' + App.icon('utensils', 20) + ' ' + App.esc(m.slot) + ': ' + App.esc(m.name) + '</div>' : '');
   }
 
   function paint() {
@@ -34,19 +40,17 @@
   }
 
   App.on('ready', function () {
-    $('#ambient').innerHTML = '<div class="amb-stage"></div><div class="amb-scrim"></div><div class="amb-info"></div>';
+    $('#ambient').innerHTML = '<div class="amb-info"></div>';
     $('#night').innerHTML = '<div class="nt-inner"></div>';
-    amb.show = new App.Slideshow($('#ambient .amb-stage'), { layout: 'cover', captions: false, interval: 14000 });
     $('#ambient').addEventListener('click', function () { App.setMode('day'); App.go('home'); });
     $('#night').addEventListener('click', function () { App.setMode('nightdash'); });
   });
 
   App.on('mode', function (m) {
     clearInterval(shiftTimer);
-    if (m === 'ambient') { amb.show.start(); paint(); shiftTimer = setInterval(pixelShift, 60000); }
-    else amb.show.stop();
-    if (m === 'night') { paint(); shiftTimer = setInterval(pixelShift, 60000); }
+    if (m === 'ambient' || m === 'night') { paint(); shiftTimer = setInterval(pixelShift, 60000); }
     App.resetIdle();
   });
   App.on('minute', paint);
+  App.on('weather', paint);
 })();
