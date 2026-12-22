@@ -13,6 +13,10 @@ button gave no connection.
 **It ships the hidden root agent `iotv`**, a newer build than the one recorded on the Runxion
 RK3126. See [iotv on this unit](#iotv-on-this-unit). Check for it before the frame goes online.
 
+**A second P200, sold as Ciowain** with 2024 firmware, had a third `iotv` build, dated later than
+its firmware and connected to a cloud server. See
+[Second unit: Ciowain, 2024-10-29 firmware](#second-unit-ciowain-2024-10-29-firmware).
+
 ## Observations (read-only)
 
 ### Identity
@@ -140,3 +144,63 @@ updaters are still disabled; `su` works; Frameo starts as before.
 | 4 Back up | Done and verified (partial: `userdata` excluded). Restore untested. |
 | 5 Root | Shipped `su` works. |
 | 6 Make it useful | Not started. `iotv` and the updaters removed or disabled; Frameo still the Home app. |
+
+## Second unit: Ciowain, 2024-10-29 firmware
+
+Record of a second unit, 2026-12-22, Windows 11 host. Read-only checks over ADB first, then the
+changes below, each approved by the owner. **No eMMC backup was taken** on this unit.
+
+### Identity
+
+| | |
+| --- | --- |
+| Listing | Ciowain "Frameo Digital Picture Frame, 10.1 Inch", [Amazon Canada B0CQN6BLK9](https://www.amazon.ca/dp/B0CQN6BLK9) |
+| Model | `P200` |
+| Fingerprint | `rockchip/rk312x/rk312x:6.0.1/MXC89K/user.wanghy.20241029.133535:user/release-keys`: built 2024-10-29, a year and a half before the MQQC unit's firmware. Full firmware string not recorded |
+| Android | 6.0.1, security patch 2016-07-05 |
+| Display, WebView | 1280x800; `com.android.webview` 107 |
+| Root | Shipped `su` (`daemonsu`), no prompt, as on the MQQC unit |
+| Frameo | `net.frameo.frame`, running from `/data/app` (an update over the `/system` copy), and the Home app. Its process held a root session (`daemonsu:<Frameo uid>`), listened on TCP `0.0.0.0:55445`, and had HTTPS connections open |
+| Packages | 128; the only user-installed app was the kiosk. SystemUI disabled. The vendor updaters (`com.adups.fota`, `com.adups.fota.sysoper`, `android.rockchip.update.service`) were already disabled when this record starts |
+| DNS | `/system/etc/resolv.conf` lists only public resolvers, as on the MQQC unit |
+
+### iotv on the second unit
+
+Same mechanism: `run_iotv` starts `/system/bin/run_iotv.sh`, which runs
+`/system/bin/iotv -MAC <wlan0 address>`. **It was running as root and held a TCP connection to port
+8078** on an address in a Linode (Akamai cloud) range. The Runxion record's build used port 8086.
+
+| File | This unit | MQQC unit (above) |
+| --- | --- | --- |
+| `/system/bin/iotv` | 878,728 bytes, dated **2026-07-14**, MD5 `25f7ad1865fd31c57da14e574e6a7261`, SHA-256 `2a40d81a5ef73cd1bdbebc3dda0d364b42d791bb17ce0830864d5b64987e4b93` | 982,324 bytes, dated 2026-04-07, different hashes |
+| `/system/bin/run_iotv.sh` | 113 bytes, SHA-256 `f2adb1e0939c351cf4c284e644b55fa21c23ca893e8ef512451d2a65718cc3a8` | Identical |
+
+Observation: `iotv` is dated about 20 months after the firmware build, while `run_iotv.sh` is
+unchanged. Guess, not verified: something replaced the binary in `/system` after the frame was
+made (an over-the-air update, or `iotv` updating itself). Either way, **the hashes in these records
+will not catch every build**: look for the `run_iotv` service and the process, not a hash.
+
+### Changes made to the second unit (2026-12-22)
+
+> **Record, not a procedure.** Done by hand on one unit, one step at a time, each approved by the
+> owner. The commands are not a script in this repo.
+
+Copies of `iotv` and `run_iotv.sh` were saved on the host first (MD5 checked against the frame).
+
+| Change | How | Undo |
+| --- | --- | --- |
+| Stop `iotv` | `kill <pid from ps>` (not `pidof`) | Reboot (only while the files below are unchanged) |
+| Disable `iotv` without deleting it | `mount -o rw,remount /system`; `mv /system/bin/iotv /system/bin/iotv.disabled`; `chmod 000` it | `mv` it back, `chmod 755` |
+| Neutralize the start script | `run_iotv.sh` replaced with `#!/system/bin/sh` + `exit 0`, mode 755 (written to `/data/local/tmp` with `adb push`, then `cat >` under `su`); `mount -o ro,remount /system` | Copy the saved `run_iotv.sh` back (remount `rw` first) |
+| Frameo off | `su -c 'pm disable-user --user 0 net.frameo.frame'` | `pm enable net.frameo.frame` |
+| Kiosk as Home | Home HQ kiosk's Home alias (`--ez home true`) | `--ez home false`, then enable Frameo |
+
+**Disabling Frameo before another Home app is enabled hangs the boot.** Frameo was the only Home
+app. After the first reboot with Frameo disabled, the screen stayed on the Frameo boot animation
+and `sys.boot_completed` never became `1`. ADB still worked: enabling the kiosk's Home alias over ADB
+let the boot finish. Enable the replacement Home app **before** disabling Frameo.
+
+Verified after a second reboot: `sys.boot_completed=1` at about 34 s; the kiosk started as Home; no
+`iotv` process; `init.svc.run_iotv=stopped`; no Frameo process; every open TCP connection belonged
+to the kiosk. The Frameo-branded boot animation still shows while it starts: it is in the firmware,
+not the app.
