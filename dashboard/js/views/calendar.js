@@ -14,6 +14,39 @@
     return { top: Math.max(0, y(a)), h: Math.max(24, y(b) - Math.max(0, y(a)) - 3) };
   }
 
+  // ------------------------------------------------------------ events across days
+  // All-day events, and timed ones that run into another day for 12 hours or more (a visit, a
+  // closure), are drawn as one bar across their days instead of a block in each day.
+  function spans(e) {
+    return e.allDay || (!App.sameDay(e.start, new Date(e.end - 1)) && e.end - e.start >= 12 * 36e5);
+  }
+  function dayIdx(d, s0) { return Math.round((App.dayStart(d) - s0) / 864e5); }
+  // The bars over n days from s0, packed into rows: [{e, a, b, row}] (columns a..b-1), and rows.
+  function bars(s0, n) {
+    var end = App.addDays(s0, n);
+    var list = App.events().filter(function (e) { return spans(e) && e.start < end && e.end > s0; }).map(function (e) {
+      return { e: e, a: Math.max(0, dayIdx(e.start, s0)), b: Math.min(n, dayIdx(new Date(e.end - 1), s0) + 1) };
+    }).sort(function (x, y) { return x.a - y.a || (y.b - y.a) - (x.b - x.a); });
+    var rows = [];
+    list.forEach(function (it) {
+      var r = rows.findIndex(function (last) { return last <= it.a; });
+      if (r < 0) { r = rows.length; rows.push(0); }
+      rows[r] = it.b; it.row = r;
+    });
+    return { list: list, rows: rows.length, end: end };
+  }
+  // One bar. Squared ends and arrows where it carries on past the days shown.
+  function barHtml(it, s0, end, cls) {
+    var e = it.e, before = e.start < s0, after = e.end > end;
+    // Times only where the bar has room for them (two days or more); the title comes first.
+    var room = it.b - it.a > 1;
+    var until = room && !e.allDay && !after ? '<small>until ' + App.fmt.dayShort(e.end) + ' ' + App.fmt.time(e.end) + '</small>' : '';
+    var from = room && !e.allDay && !before ? '<small>' + App.fmt.time(e.start) + '</small>' : '';
+    return '<button class="' + cls + (before ? ' is-cont-l' : '') + (after ? ' is-cont-r' : '') + (e.end <= App.now() ? ' is-past' : '') + '" data-ev="' + e.id + '" style="grid-column:' + (it.a + 1) + ' / ' + (it.b + 1) + ';grid-row:' + (it.row + 1) + ';' + App.calStyle() + '">' +
+      (before ? App.icon('left', 16) : '') + from + '<b>' + App.esc(e.title) + '</b>' + until + (after ? App.icon('right', 16) : '') + '</button>';
+  }
+  function timedOnly(day) { return App.timedOn(day).filter(function (e) { return !spans(e); }); }
+
   // Overlap layout → [{e, col, cols}] (cols capped at 2, extra returned as overflow groups)
   function layout(evs) {
     var out = [], clusters = [], cur = null, curEnd = 0;
@@ -81,18 +114,21 @@
   // ------------------------------------------------------------ one day (a single wide timeline)
   function dayView() {
     var day = V.date;
-    var allDay = App.allDayOn(day);
+    var s = App.dayStart(day);
+    var allDay = bars(s, 1).list.map(function (it) { return it.e; });
     var ad = allDay.length ? '<div class="allday"><div class="gutter label">All day</div><div class="allday-grid" style="grid-template-columns:repeat(' + Math.min(allDay.length, 3) + ',1fr)">' + allDay.map(function (e) {
-      var s = App.dayStart(day), spanDays = Math.round((e.end - e.start) / 864e5), dayN = Math.round((s - e.start) / 864e5) + 1;
+      var first = App.dayStart(e.start), spanDays = dayIdx(new Date(e.end - 1), first) + 1, dayN = dayIdx(s, first) + 1;
+      var note = e.allDay ? (spanDays > 1 ? 'Day ' + dayN + ' of ' + spanDays : '')
+        : (App.sameDay(e.end, s) ? 'until ' + App.fmt.time(e.end) : App.sameDay(e.start, s) ? 'from ' + App.fmt.time(e.start) : 'Day ' + dayN + ' of ' + spanDays);
       return '<button class="ad' + (e.start < s ? ' ad--cont' : '') + '" data-ev="' + e.id + '" style="' + App.calStyle() + '">' +
-        (e.start < s ? App.icon('left', 16) : '') + App.esc(e.title) + (spanDays > 1 ? ' <small>Day ' + dayN + ' of ' + spanDays + '</small>' : '') + '</button>';
+        (e.start < s ? App.icon('left', 16) : '') + App.esc(e.title) + (note ? ' <small>' + note + '</small>' : '') + '</button>';
     }).join('') + '</div></div>' : '';
     var grid = '<div class="grid-scroll"><div class="grid" style="height:' + (END - START) * PX + 'px">' +
       '<div class="hours">' + hoursCol() + '</div>' +
-      '<div class="lanes lanes--1"><div class="lane">' + placeBlocks(App.timedOn(day)) + '</div></div>' +
+      '<div class="lanes lanes--1"><div class="lane">' + placeBlocks(timedOnly(day)) + '</div></div>' +
       nowLine([day]) + '</div>' +
       '</div></div>';
-    var empty = !App.timedOn(day).length ? '<div class="cal-empty serif">Nothing on the calendar.<br><i>A rare, quiet day.</i></div>' : '';
+    var empty = !timedOnly(day).length && !allDay.length ?'<div class="cal-empty serif">Nothing on the calendar.<br><i>A rare, quiet day.</i></div>' : '';
     return '<div class="cal-day">' + ad + grid + empty + '</div>';
   }
 
@@ -100,26 +136,21 @@
   function threeDay() {
     var days = [0, 1, 2].map(function (i) { return App.addDays(V.date, i); });
     var now = App.now();
-    var anyAllDay = days.some(function (d) { return App.allDayOn(d).length; });
-    var head = '<div class="lanes-head"><div class="gutter"></div>' + days.map(function (d) {
+    var s0 = App.dayStart(days[0]), band = bars(s0, 3);
+    var head ='<div class="lanes-head"><div class="gutter"></div>' + days.map(function (d) {
       var today = App.sameDay(d, now);
       return '<div class="day-head' + (today ? ' is-today' : '') + '"><span class="num">' + d.getDate() + '</span><b>' + App.fmt.rel(d) + '</b><small>' + App.fmt.monthShort(d) + '</small></div>';
     }).join('') + '</div>';
     var ad = '';
-    if (anyAllDay) {
-      var s0 = App.dayStart(days[0]), s3 = App.addDays(s0, 3);
-      var list = App.events().filter(function (e) { return e.allDay && e.start < s3 && e.end > s0; });
-      ad = '<div class="allday"><div class="gutter label">All day</div><div class="allday-grid allday-grid--3">' + list.map(function (e) {
-        var a = Math.max(0, Math.round((e.start - s0) / 864e5)), b = Math.min(3, Math.round((e.end - s0) / 864e5));
-        return '<button class="ad' + (e.start < s0 ? ' ad--cont' : '') + '" data-ev="' + e.id + '" style="grid-column:' + (a + 1) + ' / ' + (b + 1) + ';' + App.calStyle() + '">' +
-          (e.start < s0 ? App.icon('left', 16) : '') + App.esc(e.title) + (e.end > s3 ? App.icon('right', 16) : '') + '</button>';
-      }).join('') + '</div></div>';
+    if (band.list.length) {
+      ad = '<div class="allday"><div class="gutter label">All day</div><div class="allday-grid allday-grid--3">' +
+        band.list.map(function (it) { return barHtml(it, s0, band.end, 'ad bar'); }).join('') + '</div></div>';
     }
     var grid = '<div class="grid-scroll"><div class="grid" style="height:' + (END - START) * PX + 'px">' +
       '<div class="hours">' + hoursCol() + '</div>' +
       '<div class="lanes lanes--3">' + days.map(function (d) {
         var save = V.date; V.date = d;
-        var html = '<div class="lane' + (App.sameDay(d, now) ? ' is-today' : '') + '">' + placeBlocks(App.timedOn(d)) + '</div>';
+        var html = '<div class="lane' + (App.sameDay(d, now) ? ' is-today' : '') + '">' + placeBlocks(timedOnly(d)) + '</div>';
         V.date = save;
         return html;
       }).join('') + '</div>' +
@@ -130,21 +161,28 @@
 
   // ------------------------------------------------------------ rolling week
   function weekView() {
-    var now = App.now();
-    return '<div class="week">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) {
-      var d = App.addDays(V.date, i), today = App.sameDay(d, now);
-      var ad = App.allDayOn(d), list = App.timedOn(d), max = 7 - ad.length, more = list.length - max;
-      return '<div class="wk-col' + (today ? ' is-today' : '') + '" data-day="' + (+d) + '">' +
-        '<div class="wk-head"><b>' + App.fmt.dayShort(d) + '</b><span class="num">' + d.getDate() + '</span></div>' +
-        ad.map(function (e) { return '<button class="wk-ad" data-ev="' + e.id + '" style="' + App.calStyle() + '">' + App.esc(e.title) + '</button>'; }).join('') +
-        list.slice(0, max).map(function (e) {
-          return '<button class="wk-ev' + (e.end <= now ? ' is-past' : '') + '" data-ev="' + e.id + '" style="' + App.calStyle() + '">' +
-            '<span class="wk-t">' + (e.start < d ? 'Continues' : App.fmt.time(e.start, false)) + '</span><span class="wk-n">' + App.esc(e.title) + '</span></button>';
-        }).join('') +
-        (more > 0 ? '<button class="wk-more" data-day="' + (+d) + '">+' + more + ' more</button>' : '') +
-        (!list.length && !ad.length ? '<div class="wk-free serif"><i>Free</i></div>' : '') +
-        '</div>';
-    }).join('') + '</div>';
+    var now = App.now(), s0 = App.dayStart(V.date), band = bars(s0, 7);
+    var days = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return App.addDays(s0, i); });
+    // Each bar row takes about one event's room from the columns below it.
+    var max = Math.max(2, 7 - band.rows);
+    return '<div class="week">' +
+      '<div class="wk-row">' + days.map(function (d) {
+        return '<button class="wk-head' + (App.sameDay(d, now) ? ' is-today' : '') + '" data-day="' + (+d) + '"><b>' + App.fmt.dayShort(d) + '</b><span class="num">' + d.getDate() + '</span></button>';
+      }).join('') + '</div>' +
+      (band.list.length ? '<div class="wk-row wk-band" style="grid-template-rows:repeat(' + band.rows + ',40px)">' +
+        band.list.map(function (it) { return barHtml(it, s0, band.end, 'wk-bar'); }).join('') + '</div>' : '') +
+      '<div class="wk-row wk-cols">' + days.map(function (d) {
+        var list = timedOnly(d), more = list.length - max;
+        var covered = band.list.some(function (it) { return it.a <= dayIdx(d, s0) && it.b > dayIdx(d, s0); });
+        return '<div class="wk-col" data-day="' + (+d) + '">' +
+          list.slice(0, more > 0 ? max - 1 : max).map(function (e) {
+            return '<button class="wk-ev' + (e.end <= now ? ' is-past' : '') + '" data-ev="' + e.id + '" style="' + App.calStyle() + '">' +
+              '<span class="wk-t">' + (e.start < d ? 'Continues' : App.fmt.time(e.start, false)) + '</span><span class="wk-n">' + App.esc(e.title) + '</span></button>';
+          }).join('') +
+          (more > 0 ? '<button class="wk-more" data-day="' + (+d) + '">+' + (more + 1) + ' more</button>' : '') +
+          (!list.length && !covered ? '<div class="wk-free serif"><i>Free</i></div>' : '') +
+          '</div>';
+      }).join('') + '</div></div>';
   }
 
   // ------------------------------------------------------------ month (dots only)
