@@ -145,9 +145,33 @@
 .month { height: 100%; display: flex; flex-direction: column; }
 .mo-dow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding-bottom: 8px; }
 .mo-dow .label { padding-left: 12px; }
-.mo-grid { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(6, 1fr); gap: 6px; }
-.mo-cell { background: var(--card); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; justify-content: space-between; }
-.mo-cell .num { font-size: 30px; line-height: 1; }
+.mo-grid { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 6px; }
+/* One week: the cells fill every row; bars sit in rows 2.. on top of them, dots at the bottom. */
+.mo-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 6px; row-gap: 2px; min-height: 0; }
+.mo-cell { grid-row: 1 / -1; min-width: 0; background: var(--card); border-radius: 12px; padding: 6px 10px; display: flex; flex-direction: column; justify-content: flex-start; }
+.mo-bar {
+  z-index: 1; margin: 0 4px; display: flex; align-items: center; gap: 4px; min-width: 0;
+  padding: 0 8px; border-radius: 6px; background: var(--c); color: var(--c-ink); text-align: left;
+  font-size: 12px; white-space: nowrap; overflow: hidden;
+}
+.mo-bar b { font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mo-bar .i { flex: none; width: 14px; height: 14px; }
+.mo-bar.is-cont-l { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; padding-left: 2px; }
+.mo-bar.is-cont-r { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: 2px; }
+.mo-bar.is-cont-r .i:last-child { margin-left: auto; }
+.mo-bar.is-past { opacity: .45; }
+/* A day's events by name, in the bottom row of its week, over its cell (taps go to the day). */
+.mo-list { z-index: 1; min-width: 0; min-height: 0; overflow: hidden; padding: 2px 8px 4px; display: flex; flex-direction: column; gap: 1px; pointer-events: none; }
+.mo-ev { display: flex; align-items: baseline; gap: 5px; min-width: 0; font-size: 13px; line-height: 17px; white-space: nowrap; }
+.mo-ev::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); align-self: center; }
+.mo-ev i { flex: none; font-style: normal; font-weight: 800; font-size: 12px; color: var(--ink-2); }
+.mo-ev b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mo-ev.is-past { opacity: .5; }
+.mo-more { flex: none; font-size: 12px; line-height: 16px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); padding-left: 12px; }
+.mo-list.is-today .mo-ev i, .mo-list.is-today .mo-more { color: var(--paper); opacity: .8; }
+.mo-list.is-today { color: var(--paper); }
+.mo-list.is-out { opacity: .4; }
+.mo-cell .num { font-size: 24px; line-height: 1; }
 .mo-cell.is-out { opacity: .35; }
 .mo-cell.is-today { background: var(--ink); color: var(--paper); }
 .mo-dots { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }

@@ -36,10 +36,10 @@
     return { list: list, rows: rows.length, end: end };
   }
   // One bar. Squared ends and arrows where it carries on past the days shown.
-  function barHtml(it, s0, end, cls) {
+  function barHtml(it, s0, end, cls, noTimes) {
     var e = it.e, before = e.start < s0, after = e.end > end;
     // Times only where the bar has room for them (two days or more); the title comes first.
-    var room = it.b - it.a > 1;
+    var room = it.b - it.a > 1 && !noTimes;
     var until = room && !e.allDay && !after ? '<small>until ' + App.fmt.dayShort(e.end) + ' ' + App.fmt.time(e.end) + '</small>' : '';
     var from = room && !e.allDay && !before ? '<small>' + App.fmt.time(e.start) + '</small>' : '';
     return '<button class="' + cls + (before ? ' is-cont-l' : '') + (after ? ' is-cont-r' : '') + (e.end <= App.now() ? ' is-past' : '') + '" data-ev="' + e.id + '" style="grid-column:' + (it.a + 1) + ' / ' + (it.b + 1) + ';grid-row:' + (it.row + 1) + ';' + App.calStyle() + '">' +
@@ -185,21 +185,52 @@
       }).join('') + '</div></div>';
   }
 
-  // ------------------------------------------------------------ month (dots only)
+  // ------------------------------------------------------------ month
+  // Six week rows. Events across days are bars over the cells (up to MO_BARS rows of them per
+  // week); under them, each day's other events by name, as many as fit, then "+N more"
+  // (fitMonth trims them once they're on screen).
+  var MO_BARS = 2;
   function monthView() {
     var now = App.now();
     var first = new Date(V.date.getFullYear(), V.date.getMonth(), 1);
     var start = App.addDays(first, -((first.getDay() + 6) % 7)); // Monday start
-    var cells = '';
-    for (var i = 0; i < 42; i++) {
-      var d = App.addDays(start, i);
-      var evs = App.allDayOn(d).concat(App.timedOn(d));
-      var dots = evs.slice(0, 5).map(function () { return '<i style="' + App.calStyle() + '"></i>'; }).join('');
-      cells += '<button class="mo-cell' + (d.getMonth() !== first.getMonth() ? ' is-out' : '') + (App.sameDay(d, now) ? ' is-today' : '') + '" data-day="' + (+d) + '">' +
-        '<span class="num">' + d.getDate() + '</span><span class="mo-dots">' + dots + (evs.length > 5 ? '<em>+' + (evs.length - 5) + '</em>' : '') + '</span></button>';
+    var weeks = '';
+    for (var w = 0; w < 6; w++) {
+      var s0 = App.addDays(start, w * 7), band = bars(s0, 7);
+      var shown = band.list.filter(function (it) { return it.row < MO_BARS; });
+      var rows = Math.min(band.rows, MO_BARS), cells = '', lists = '';
+      for (var i = 0; i < 7; i++) {
+        var d = App.addDays(s0, i), out = d.getMonth() !== first.getMonth();
+        // Bars that didn't fit join the day's list, by name.
+        var hidden = band.list.filter(function (it) { return it.row >= MO_BARS && it.a <= i && it.b > i; }).map(function (it) { return it.e; });
+        var items = hidden.map(function (e) { return '<span class="mo-ev is-span" style="' + App.calStyle() + '"><b>' + App.esc(e.title) + '</b></span>'; })
+          .concat(timedOnly(d).map(function (e) {
+            return '<span class="mo-ev' + (e.end <= now ? ' is-past' : '') + '" style="' + App.calStyle() + '"><i class="num">' + App.fmt.time(e.start, false) + '</i><b>' + App.esc(e.title) + '</b></span>';
+          }));
+        cells += '<button class="mo-cell' + (out ? ' is-out' : '') + (App.sameDay(d, now) ? ' is-today' : '') + '" data-day="' + (+d) + '" style="grid-column:' + (i + 1) + '">' +
+          '<span class="num">' + d.getDate() + '</span></button>';
+        // Starts right under this day's own bars, not the week's deepest.
+        var depth = 0;
+        shown.forEach(function (it) { if (it.a <= i && it.b > i) depth = Math.max(depth, it.row + 1); });
+        if (items.length) lists += '<div class="mo-list' + (out ? ' is-out' : '') + (App.sameDay(d, now) ? ' is-today' : '') + '" style="grid-column:' + (i + 1) + ';grid-row:' + (2 + depth) + ' / -1">' + items.join('') + '</div>';
+      }
+      weeks += '<div class="mo-week" style="grid-template-rows:36px' + (rows ? ' repeat(' + rows + ',20px)' : '') + ' minmax(0,1fr)">' + cells + lists +
+        shown.map(function (it) { var h = barHtml({ e: it.e, a: it.a, b: it.b, row: it.row + 1 }, s0, band.end, 'mo-bar', true); return h; }).join('') + '</div>';
     }
     return '<div class="month"><div class="mo-dow">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (d) { return '<span class="label">' + d + '</span>'; }).join('') + '</div>' +
-      '<div class="mo-grid">' + cells + '</div></div>';
+      '<div class="mo-grid">' + weeks + '</div></div>';
+  }
+
+  // Each month day's list shows what fits; the rest become "+N more".
+  function fitMonth() {
+    App.$$('.mo-list', V.el).forEach(function (l) {
+      var items = App.$$('.mo-ev', l), n = 0;
+      if (l.scrollHeight <= l.clientHeight + 1) return;
+      var more = document.createElement('span');
+      more.className = 'mo-more';
+      l.appendChild(more);
+      while (items.length && l.scrollHeight > l.clientHeight + 1) { l.removeChild(items.pop()); n++; more.textContent = '+' + n + ' more'; }
+    });
   }
 
   // ------------------------------------------------------------ header
@@ -225,6 +256,7 @@
   function render() {
     var body = { day: dayView, '3day': threeDay, week: weekView, month: monthView }[V.mode]();
     V.el.innerHTML = '<div class="cal cal--' + V.mode + '">' + header() + '<div class="cal-body">' + body + '</div></div>';
+    if (V.mode === 'month') fitMonth();
     var sc = V.el.querySelector('.grid-scroll');
     if (sc) {
       var now = App.now();
