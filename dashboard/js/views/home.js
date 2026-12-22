@@ -92,26 +92,34 @@
       (more > 0 ? '<button class="h-more" data-day="' + (+App.dayStart(day)) + '">+' + more + ' more</button>' : '');
   }
 
-  // Today's meals, each with its reheat line. Tapping one opens its recipe in Meals.
+  // Tonight's dinner, big, with how to reheat it. Today's prep session above it, if any.
   function meals() {
-    var today = App.dayStart(App.now()), list = App.mealsOn(today), next = App.nextMealIndex(today);
-    return '<div class="label">' + App.icon('utensils', 18) + 'Today’s meals</div>' +
-      (list.length ? '<div class="h-meal-list">' + list.map(function (m, i) {
-        var r = m.recipe;
-        return '<button class="h-meal' + (i === next ? ' is-next' : '') + '" data-meal="' + i + '">' +
-          '<small>' + App.esc(m.slot) + '</small>' +
-          '<b class="serif">' + App.esc(m.name) + '</b>' +
-          '<span>' + App.esc(r && r.reheat ? r.reheat : (m.notes || (r ? 'Tap for the recipe' : ''))) + '</span></button>';
-      }).join('') + '</div>' : '<div class="h-free serif"><i>Nothing planned</i> for today</div>');
+    var today = App.dayStart(App.now()), dn = App.dinnerOn(today), prep = App.prepOn(today);
+    var r = dn && dn.recipe, warn = App.fridgeWarning(dn);
+    var line = dn ? (warn || dn.notes || (r && r.reheat) || (r ? 'Tap for the recipe' : '')) : '';
+    var prepBtn = '';
+    if (prep) {
+      var start = prep.start ? prep.start.split(':') : null, s = start ? new Date(today) : null;
+      if (s) s.setHours(+start[0], +start[1], 0, 0);
+      prepBtn = '<button class="h-prep" data-meal-day="' + (+today) + '" data-meal-type="prep">' + App.icon('clock', 20) +
+        '<span><b>Prep session today</b>' + (s ? ' · ' + App.fmt.time(s) : '') + (prep.totalMinutes ? ' · ' + App.fmt.mins(prep.totalMinutes) : '') + '</span></button>';
+    }
+    return '<div class="label">' + App.icon('utensils', 18) + 'Tonight</div>' + prepBtn +
+      (dn ? '<button class="h-dinner' + (warn ? ' is-warn' : '') + '" data-meal-day="' + (+today) + '">' +
+        '<b class="serif">' + App.esc(dn.name) + '</b>' +
+        (r && r.totalMinutes && !r.reheat ? '<small>' + App.fmt.mins(r.totalMinutes) + ' to make</small>' : '') +
+        (line ? '<span>' + App.esc(line) + '</span>' : '') + '</button>'
+        : '<div class="h-free serif"><i>' + (App.planned(today) ? 'No dinner planned' : 'No meal plan yet') + '</i></div>');
   }
 
-  // The next three days' last meal of the day (usually dinner).
+  // The next three dinners.
   function comingUp() {
     var today = App.dayStart(App.now());
     return '<div class="label">Coming up</div><div class="h-soon">' + [1, 2, 3].map(function (i) {
-      var d = App.addDays(today, i), list = App.mealsOn(d), last = list[list.length - 1];
-      return '<button class="h-soon-row" data-meal-day="' + (+d) + '" data-meal-i="' + Math.max(0, list.length - 1) + '">' +
-        '<b>' + App.fmt.rel(d) + '</b><span>' + (last ? App.esc(last.name) : '<i class="serif">Nothing planned</i>') + '</span></button>';
+      var d = App.addDays(today, i), dn = App.dinnerOn(d);
+      return '<button class="h-soon-row" data-meal-day="' + (+d) + '">' +
+        '<b>' + App.fmt.rel(d) + '</b><span>' + (dn ? App.esc(dn.name) : '<i class="serif">' + (App.planned(d) ? 'No dinner' : 'Not planned') + '</i>') + '</span>' +
+        (App.prepOn(d) ? '<em>Prep</em>' : '') + '</button>';
     }).join('') + '</div>';
   }
 
@@ -142,10 +150,8 @@
         el.addEventListener('click', function (e) {
           var ev = e.target.closest('[data-ev]');
           if (ev) { App.eventSheet(App.findEvent(ev.dataset.ev)); return; }
-          var m = e.target.closest('[data-meal]');
-          if (m) { App.go('meals', { rerender: true, day: +App.dayStart(App.now()), idx: +m.dataset.meal }); return; }
           var s = e.target.closest('[data-meal-day]');
-          if (s) { App.go('meals', { rerender: true, day: +s.dataset.mealDay, idx: +s.dataset.mealI }); return; }
+          if (s) { App.go('meals', { rerender: true, day: +s.dataset.mealDay, type: s.dataset.mealType || 'dinner' }); return; }
           var d = e.target.closest('[data-day]');
           if (d) { App.go('calendar', { rerender: true, day: +d.dataset.day }); return; }
           var g = e.target.closest('[data-go]');
@@ -171,4 +177,9 @@
   });
   App.on('weather', function () { if (V.el && V.el.firstChild) V.el.querySelector('.h-weather').innerHTML = weather(); });
   App.on('data', function () { if (App.current === 'home') paint(); });
+  App.on('meals', function () {
+    if (!V.el || !V.el.firstChild) return;
+    V.el.querySelector('.h-meals').innerHTML = meals();
+    V.el.querySelector('.h-week').innerHTML = comingUp();
+  });
 })();

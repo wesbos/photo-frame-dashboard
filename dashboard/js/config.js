@@ -118,9 +118,6 @@
     }
     typedEvents = events(cfg.events);
     D.events = typedEvents.slice();
-    D.weekStart = DOW.indexOf(String(cfg.weekStart || 'sun').slice(0, 3).toLowerCase()) > -1 ? String(cfg.weekStart).slice(0, 3).toLowerCase() : 'sun';
-    D.meals = cfg.meals || {};
-    D.recipes = cfg.recipes || {};
     // Show the last calendar we fetched straight away (e.g. after a reboot, before Wi-Fi is up).
     try {
       var c = JSON.parse(localStorage.getItem(CAL_KEY) || 'null');

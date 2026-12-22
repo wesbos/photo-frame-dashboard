@@ -1,14 +1,104 @@
 // Cloudflare Worker for Home HQ.
 //
-// Everything lives under a private path: https://<worker>.workers.dev/<ACCESS_KEY>/
+// The dashboard lives under a private path: https://<worker>.workers.dev/<ACCESS_KEY>/
 //   /<key>/            the dashboard (static files from dist/)
 //   /<key>/calendar    live events from your calendar, as JSON
-// Any other path answers 404, so the address is the only thing that grants access.
+//   /<key>/meals       the dinner plans around today, as JSON
+// The meal-planning agent writes plans through /api/meal-plan with its own token (see
+// MEAL-PLAN-API.md). Any other path answers 404.
 //
 // Secrets (set with `npx wrangler secret put <NAME>`, never committed):
 //   ACCESS_KEY       a long random string; part of the dashboard's address
 //   CALENDAR_FEEDS   your calendar's iCalendar (.ics) subscription URL
+//   PLAN_TOKEN       the meal-planning agent's token (write plans; can't open the dashboard)
+// Storage: KV namespace MEAL_PLANS, one key per plan: "plan:<weekStart>".
 import { eventsFromIcs } from './calendar.js';
+import { checkPlan } from './plan.js';
+import SCHEMA from './meal-plan.schema.json';
+
+const MAX_PLAN_BYTES = 256 * 1024;
+const PLAN_WINDOW_BACK = 14, PLAN_WINDOW_AHEAD = 14; // days around today that the frame gets
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body, null, 2), {
+    status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+  });
+}
+
+// Today's date in the household's time zone, as YYYY-MM-DD.
+function today(env) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: env.TIME_ZONE || 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+function shiftDate(ymd, days) {
+  const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+async function tokenOk(request, env) {
+  const want = env.PLAN_TOKEN || '';
+  const got = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (want.length < 16 || got.length !== want.length) return false;
+  const enc = new TextEncoder();
+  return crypto.subtle.timingSafeEqual(enc.encode(got), enc.encode(want));
+}
+
+// /api/meal-plan for the planning agent.
+async function mealPlanApi(request, env, url) {
+  if (!(await tokenOk(request, env))) return json({ ok: false, error: 'Missing or wrong token. Send Authorization: Bearer <PLAN_TOKEN>.' }, 401);
+  const path = url.pathname.replace(/\/+$/, '');
+  const m = request.method;
+  if (path === '/api/meal-plan/schema' && m === 'GET') return json(SCHEMA);
+
+  if (path === '/api/meal-plan' && m === 'GET') {
+    const week = url.searchParams.get('weekStart');
+    if (week) {
+      const plan = await env.MEAL_PLANS.get('plan:' + week, 'json');
+      return plan ? json(plan) : json({ ok: false, error: 'No plan for weekStart ' + week }, 404);
+    }
+    const list = await env.MEAL_PLANS.list({ prefix: 'plan:' });
+    return json({ ok: true, today: today(env), plans: list.keys.map((k) => ({ weekStart: k.name.slice(5), ...(k.metadata || {}) })) });
+  }
+
+  if (path === '/api/meal-plan' && m === 'DELETE') {
+    const week = url.searchParams.get('weekStart');
+    if (!week) return json({ ok: false, error: 'Give ?weekStart=YYYY-MM-DD' }, 400);
+    await env.MEAL_PLANS.delete('plan:' + week);
+    return json({ ok: true, deleted: week });
+  }
+
+  const validateOnly = path === '/api/meal-plan/validate' && m === 'POST';
+  if ((path === '/api/meal-plan' && (m === 'PUT' || m === 'POST')) || validateOnly) {
+    const text = await request.text();
+    if (text.length > MAX_PLAN_BYTES) return json({ ok: false, errors: ['plan: larger than ' + MAX_PLAN_BYTES + ' bytes'] }, 413);
+    let plan;
+    try { plan = JSON.parse(text); } catch (e) { return json({ ok: false, errors: ['plan: not valid JSON (' + e.message + ')'] }, 400); }
+    const { errors, warnings } = checkPlan(plan);
+    if (errors.length) return json({ ok: false, errors, warnings }, 422);
+    const summary = {
+      weekStart: plan.weekStart,
+      dinners: plan.days.filter((d) => d.dinner).length,
+      recipes: Object.keys(plan.recipes).length,
+      prep: !!plan.prep
+    };
+    if (validateOnly) return json({ ok: true, valid: true, ...summary, warnings });
+    const metadata = { ...summary, uploadedAt: new Date().toISOString(), lastDate: plan.days.map((d) => d.date).sort().pop() };
+    await env.MEAL_PLANS.put('plan:' + plan.weekStart, JSON.stringify(plan), { metadata });
+    return json({ ok: true, stored: true, ...summary, warnings });
+  }
+  return json({ ok: false, error: 'Unknown endpoint. See MEAL-PLAN-API.md.' }, 404);
+}
+
+// /<key>/meals for the frame: every plan that touches the window around today.
+async function meals(env) {
+  const t = today(env), from = shiftDate(t, -PLAN_WINDOW_BACK), to = shiftDate(t, PLAN_WINDOW_AHEAD);
+  const list = await env.MEAL_PLANS.list({ prefix: 'plan:' });
+  const keys = list.keys.filter((k) => {
+    const start = k.name.slice(5), last = (k.metadata && k.metadata.lastDate) || shiftDate(start, 13);
+    return start <= to && last >= from;
+  });
+  const plans = (await Promise.all(keys.map((k) => env.MEAL_PLANS.get(k.name, 'json')))).filter(Boolean);
+  return json({ updated: new Date().toISOString(), today: t, plans });
+}
 
 const CACHE_SECONDS = 300; // ask the calendar provider at most every 5 minutes
 const DAYS_BACK = 7, DAYS_AHEAD = 62;
@@ -58,6 +148,7 @@ function withHeaders(res, extra) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/meal-plan' || url.pathname.startsWith('/api/meal-plan/')) return mealPlanApi(request, env, url);
     const key = env.ACCESS_KEY;
     if (!key || key.length < 16) return new Response('Set the ACCESS_KEY secret (16+ characters).', { status: 503 });
 
@@ -67,6 +158,7 @@ export default {
 
     const rest = url.pathname.slice(prefix.length) || '/';
     if (rest === '/calendar') return withHeaders(await calendar(env, ctx));
+    if (rest === '/meals') return withHeaders(await meals(env));
 
     const asset = await env.ASSETS.fetch(new Request(new URL(rest + url.search, url.origin), request));
     // index.html must not be cached, so a new deploy shows up at the next reload. The JS/CSS

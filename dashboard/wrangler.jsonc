@@ -6,6 +6,9 @@
   // Served at https://home-dashboard.<account>.workers.dev; no per-version preview URLs.
   "workers_dev": true,
   "preview_urls": false,
+  "vars": { "TIME_ZONE": "America/Toronto" },
+  // Weekly dinner plans uploaded by the meal-planning agent (see worker/MEAL-PLAN-API.md).
+  "kv_namespaces": [{ "binding": "MEAL_PLANS", "id": "fee3ff51787d4ba98c47266d29a16b8b" }],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

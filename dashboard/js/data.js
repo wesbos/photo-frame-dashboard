@@ -8,9 +8,10 @@ window.DATA = (function () {
     cal: { color: '#2D5BFF', rgb: '45 91 255', ink: '#FFFFFF' },
     events: [], // { id, title, start, end, allDay, loc, notes, travel }
     busyExtras: [],
-    weekStart: 'sun',
-    meals: {},
-    recipes: {},
+    // Dinner plans (js/mealplan.js): newest week first, plus lookups by YYYY-MM-DD.
+    plans: [],
+    dinners: {},
+    preps: {},
     weather: null, // { now, hi, lo, hours: [{ time, t, c, p }], fetched }
     _eid: function () { return 'e' + (++n); }
   };

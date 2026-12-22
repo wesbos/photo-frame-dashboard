@@ -8,6 +8,7 @@ import './data.js';
 import './app.js';
 import './system.js';
 import './weather.js';
+import './mealplan.js';
 import './views/home.js';
 import './views/calendar.js';
 import './views/meals.js';

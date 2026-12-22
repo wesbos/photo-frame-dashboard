@@ -1,0 +1,122 @@
+{
+  "format": "home-hq/meal-plan@1",
+  "weekStart": "2026-12-20",
+  "generatedAt": "2026-12-19T18:00:00-05:00",
+  "summary": "Cozy week. Chili and the tray bake are batch-cooked Sunday; Friday is pizza night.",
+  "prep": {
+    "date": "2026-12-20",
+    "start": "14:00",
+    "totalMinutes": 120,
+    "steps": [
+      { "minutes": 10, "text": "Heat the oven to 425°F. Chop onions, peppers, carrots and potatoes for both recipes.", "recipes": ["turkey-chili", "chicken-tray-bake"] },
+      { "minutes": 40, "text": "Roast the tray bake on two sheet pans, turning once.", "recipes": ["chicken-tray-bake"] },
+      { "minutes": 35, "text": "While it roasts, brown the turkey and simmer the chili.", "recipes": ["turkey-chili"] },
+      { "minutes": 20, "text": "Cool both, then portion into labelled containers. Freeze Thursday's chili." }
+    ]
+  },
+  "days": [
+    { "date": "2026-12-20", "dinner": { "recipe": "roast-chicken" } },
+    { "date": "2026-12-21", "dinner": { "recipe": "turkey-chili", "portion": "4 bowls" } },
+    { "date": "2026-12-22", "dinner": { "recipe": "chicken-tray-bake" } },
+    { "date": "2026-12-23", "dinner": { "recipe": "salmon-rice-bowls", "notes": "Cook fresh, about 25 minutes." } },
+    { "date": "2026-12-24", "dinner": { "recipe": "turkey-chili", "notes": "Thaw in the fridge from the night before." } },
+    { "date": "2026-12-25", "dinner": { "name": "Pizza night", "notes": "Not prepped. Order in." } },
+    { "date": "2026-12-26", "dinner": { "recipe": "chicken-tray-bake" } }
+  ],
+  "recipes": {
+    "roast-chicken": {
+      "name": "Sunday roast chicken",
+      "serves": 4,
+      "activeMinutes": 15,
+      "totalMinutes": 90,
+      "ingredients": [
+        { "item": "whole chicken", "qty": 1.8, "unit": "kg" },
+        { "item": "lemon", "qty": 1 },
+        { "item": "garlic cloves", "qty": 4 },
+        { "item": "butter", "qty": 2, "unit": "tbsp", "note": "soft" },
+        { "text": "A few sprigs of fresh thyme" }
+      ],
+      "steps": [
+        "Heat the oven to 425°F. Pat the chicken dry.",
+        "Stuff with lemon, garlic and thyme. Rub with butter and salt.",
+        "Roast about 1 hr 15 min, until the thigh reads 165°F.",
+        "Rest 15 minutes before carving."
+      ],
+      "storage": { "fridgeDays": 3, "freezes": true },
+      "reheat": "Leftover meat goes cold into salads or warms in a covered pan.",
+      "tags": ["sunday"]
+    },
+    "turkey-chili": {
+      "name": "Turkey chili",
+      "serves": 8,
+      "activeMinutes": 20,
+      "totalMinutes": 45,
+      "ingredients": [
+        { "item": "lean ground turkey", "qty": 1, "unit": "kg" },
+        { "item": "onion", "qty": 1, "note": "diced" },
+        { "item": "bell peppers", "qty": 2, "note": "diced" },
+        { "item": "garlic cloves", "qty": 3 },
+        { "item": "chili powder", "qty": 2, "unit": "tbsp" },
+        { "item": "ground cumin", "qty": 1, "unit": "tsp" },
+        { "item": "crushed tomatoes", "qty": 796, "unit": "ml" },
+        { "item": "kidney beans", "qty": 2, "unit": "can", "note": "rinsed" },
+        { "text": "Salt and pepper" }
+      ],
+      "steps": [
+        "Brown the turkey in a large pot, breaking it up. Set aside.",
+        "Soften the onion and peppers, about 6 minutes. Add garlic and spices for 1 minute.",
+        "Return the turkey, add tomatoes and beans. Simmer 25 minutes.",
+        "Season, cool, and portion into containers."
+      ],
+      "storage": { "fridgeDays": 4, "freezes": true },
+      "reheat": "Microwave 3 min, stirring halfway, or warm in a pot.",
+      "notes": "Top with cheddar, green onion or a spoon of yogurt.",
+      "tags": ["make-ahead"]
+    },
+    "chicken-tray-bake": {
+      "name": "Chicken and veg tray bake",
+      "serves": 4,
+      "activeMinutes": 15,
+      "totalMinutes": 55,
+      "ingredients": [
+        { "item": "boneless chicken thighs", "qty": 8 },
+        { "item": "potatoes", "qty": 4, "note": "cubed" },
+        { "item": "carrots", "qty": 2, "note": "sliced" },
+        { "item": "red onion", "qty": 1, "note": "wedges" },
+        { "item": "olive oil", "qty": 3, "unit": "tbsp" },
+        { "item": "smoked paprika", "qty": 1, "unit": "tsp" },
+        { "item": "lemon", "qty": 1 }
+      ],
+      "steps": [
+        "Heat the oven to 425°F.",
+        "Toss everything except the lemon with oil, paprika, salt and pepper.",
+        "Spread on two sheet pans. Roast 35–40 minutes, turning once.",
+        "Squeeze the lemon over, cool and portion."
+      ],
+      "storage": { "fridgeDays": 4, "freezes": false },
+      "reheat": "Oven at 350°F for 12 min, or microwave 2–3 min.",
+      "tags": ["make-ahead"]
+    },
+    "salmon-rice-bowls": {
+      "name": "Salmon rice bowls",
+      "serves": 4,
+      "activeMinutes": 15,
+      "totalMinutes": 30,
+      "ingredients": [
+        { "item": "salmon fillets", "qty": 4 },
+        { "item": "jasmine rice", "qty": 2, "unit": "cup" },
+        { "item": "soy sauce", "qty": 3, "unit": "tbsp" },
+        { "item": "maple syrup", "qty": 1, "unit": "tbsp" },
+        { "item": "broccoli florets", "qty": 2, "unit": "cup" },
+        { "item": "cucumber", "qty": 1, "note": "sliced" }
+      ],
+      "steps": [
+        "Cook the rice.",
+        "Whisk soy sauce and maple syrup; brush over the salmon.",
+        "Roast salmon and broccoli at 425°F for 12–14 minutes.",
+        "Serve over rice with the cucumber."
+      ],
+      "storage": { "fridgeDays": 2, "freezes": false }
+    }
+  }
+}
