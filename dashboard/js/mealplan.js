@@ -1,10 +1,10 @@
 // Weekly dinner plans, written by the meal-planning agent and served by the Worker at ./meals
-// (format: worker/meal-plan.schema.json). Refreshed every 15 minutes, cached for offline boots.
+// (format: worker/meal-plan.schema.json). Refreshed every 5 minutes, cached for offline boots.
 // On the dev server there is no Worker, so the example plan is shown, moved to this week.
 (function () {
   'use strict';
   var D = window.DATA;
-  var KEY = 'hq-mealplans', EVERY = 15 * 60000, MAX_AGE = 14 * 864e5;
+  var KEY = 'hq-mealplans', EVERY = 5 * 60000, MAX_AGE = 14 * 864e5;
   var timer = null, failures = 0;
 
   function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }

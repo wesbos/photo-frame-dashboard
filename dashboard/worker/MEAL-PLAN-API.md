@@ -1,7 +1,7 @@
 # Meal plan upload API
 
 How the meal-planning agent hands Home HQ a week of dinners. The agent sends one JSON document per
-week to the Worker; the frame shows it within 15 minutes. Nothing is redeployed.
+week to the Worker; the frame shows it within 5 minutes. Nothing is redeployed.
 
 ## Connection
 

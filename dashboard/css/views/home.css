@@ -88,7 +88,7 @@
 .h-wx-stale { font-family: var(--sans); font-size: var(--fs-min); color: var(--mute); }
 
 /* ---- side column: today's meals + coming up */
-.h-side { grid-column: 8 / 13; display: grid; grid-template-rows: 1fr auto; gap: 16px; min-height: 0; }
+.h-side { grid-column: 8 / 13; display: grid; grid-template-rows: 1fr auto; grid-template-columns: minmax(0, 1fr); gap: 16px; min-height: 0; min-width: 0; }
 .h-meals { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
 .h-prep {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 14px; text-align: left;
