@@ -6,7 +6,17 @@
   function clock() {
     var n = App.now();
     return '<div class="h-time num">' + App.fmt.time(n, false) + '<span class="h-ampm">' + App.fmt.ampm(n) + '</span></div>' +
-      '<div class="h-date"><b>' + App.fmt.day(n) + '</b> ' + App.fmt.month(n) + ' ' + n.getDate() + '</div>';
+      '<div class="h-date"><b>' + App.fmt.day(n) + '</b> ' + App.fmt.month(n) + ' ' + n.getDate() + '</div>' +
+      allDay(n);
+  }
+
+  // Today's all-day events, one line under the date. Tapping one opens it.
+  function allDay(n) {
+    var ad = App.allDayOn(n);
+    if (!ad.length) return '';
+    return '<div class="h-allday">' + ad.slice(0, 2).map(function (e) {
+      return '<button class="h-sum-chip" data-ev="' + e.id + '">' + App.esc(e.title) + '</button>';
+    }).join('') + (ad.length > 2 ? '<small>+' + (ad.length - 2) + '</small>' : '') + '</div>';
   }
 
   function weather() {
@@ -27,19 +37,6 @@
           '<span class="h-hr-i" style="transform:translateY(' + -lift + 'px)">' + App.icon(h.c, 22) + '</span><b>' + h.t + '°</b>' +
           '<span class="h-hr-p">' + (h.p >= 30 ? h.p + '%' : '') + '</span></div>';
       }).join('') + '</div>';
-  }
-
-  // How much is left today, plus today's all-day events.
-  function summary() {
-    var now = App.now();
-    var left = App.timedOn(now).filter(function (e) { return e.end > now; }).length;
-    var ad = App.allDayOn(now);
-    return '<div class="label">Today</div>' +
-      '<div class="h-sum-n"><b class="num">' + (left || '—') + '</b><span>' +
-      (left ? (left === 1 ? 'event left' : 'events left') : 'Nothing left on the calendar') + '</span></div>' +
-      (ad.length ? '<div class="h-sum-ad">' + ad.slice(0, 2).map(function (e) {
-        return '<button class="h-sum-chip" data-ev="' + e.id + '">' + App.esc(e.title) + '</button>';
-      }).join('') + (ad.length > 2 ? '<small>+' + (ad.length - 2) + ' more all day</small>' : '') + '</div>' : '');
   }
 
   function hero() {
@@ -127,7 +124,6 @@
     var el = V.el;
     el.querySelector('.h-clock').innerHTML = clock();
     el.querySelector('.h-weather').innerHTML = weather();
-    el.querySelector('.h-summary').innerHTML = summary();
     el.querySelector('.h-hero-slot').innerHTML = hero();
     el.querySelector('.h-agenda').innerHTML = agenda();
     el.querySelector('.h-meals').innerHTML = meals();
@@ -141,7 +137,6 @@
         el.innerHTML = '<div class="home">' +
           '<div class="h-clock" data-go="calendar"></div>' +
           '<div class="h-weather"></div>' +
-          '<div class="h-summary"></div>' +
           '<div class="h-main"><div class="h-hero-slot"></div><div class="h-agenda"></div></div>' +
           '<div class="h-side">' +
           '  <div class="h-meals card"></div>' +
@@ -168,7 +163,6 @@
     V.el.querySelector('.h-clock').innerHTML = clock();
     V.el.querySelector('.h-hero-slot').innerHTML = hero();
     V.el.querySelector('.h-agenda').innerHTML = agenda();
-    V.el.querySelector('.h-summary').innerHTML = summary();
     if (n.getMinutes() === 0) {
       V.el.querySelector('.h-weather').innerHTML = weather();
       V.el.querySelector('.h-meals').innerHTML = meals();

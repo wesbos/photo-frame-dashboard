@@ -16,7 +16,7 @@
 .h-date b { font-family: var(--sans); font-weight: 800; font-stretch: 75%; text-transform: uppercase; letter-spacing: .06em; font-size: 20px; margin-right: 6px; }
 
 /* ---- weather */
-.h-weather { grid-column: 5 / 10; border-bottom: 3px solid var(--ink); padding: 0 8px 6px; display: flex; flex-direction: column; justify-content: flex-end; }
+.h-weather { grid-column: 5 / 13; min-width: 0; border-bottom: 3px solid var(--ink); padding: 0 8px 6px; display: flex; flex-direction: column; justify-content: flex-end; }
 .h-wx-top { display: flex; align-items: center; gap: 12px; }
 .h-wx-icon { color: var(--ink); }
 .h-wx-temp { font-size: 84px; line-height: .8; letter-spacing: -.03em; }
@@ -34,18 +34,14 @@
 .h-hr-p { height: 15px; font-size: 13px; font-weight: 800; font-stretch: 70%; color: #1F6FEB; }
 .h-hr.is-wet .h-hr-i { color: #1F6FEB; }
 
-/* ---- today summary */
-.h-summary { grid-column: 10 / 13; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; border-bottom: 3px solid var(--ink); padding: 2px 0 10px; min-width: 0; }
-.h-sum-n { display: flex; align-items: baseline; gap: 10px; }
-.h-sum-n b { font-size: 72px; line-height: .8; letter-spacing: -.03em; }
-.h-sum-n span { font-size: 18px; font-weight: 700; line-height: 1.15; }
-.h-sum-ad { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+/* ---- today's all-day events, under the date */
+.h-allday { display: flex; align-items: center; gap: 6px; margin-top: 8px; min-width: 0; }
 .h-sum-chip {
-  width: 100%; min-height: 34px; padding: 0 12px; border-radius: 9px; text-align: left;
+  flex: 0 1 auto; min-width: 0; height: 28px; padding: 0 10px; border-radius: 8px; text-align: left;
   background: var(--ink); color: var(--paper);
-  font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.h-sum-ad small { font-size: var(--fs-min); color: var(--mute); font-weight: 700; }
+.h-allday small { flex: none; font-size: var(--fs-min); color: var(--mute); font-weight: 700; }
 
 /* ---- main column */
 .h-main { grid-column: 1 / 8; display: grid; grid-template-rows: 232px 1fr; gap: 16px; min-height: 0; }
