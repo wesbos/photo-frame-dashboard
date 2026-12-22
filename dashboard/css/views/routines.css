@@ -1,0 +1,80 @@
+/* Routines — a child's morning and bedtime checklists. Bright, big tiles, a bit of confetti. */
+.rt {
+  position: relative; height: 100%; padding: 20px 26px 24px; overflow: hidden;
+  display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 16px;
+  background: linear-gradient(160deg, #FFF6D6 0%, #FFE3EE 50%, #DDF1FF 100%);
+}
+
+/* ---- top: title and the week's stars */
+.rt-top { display: flex; align-items: center; gap: 20px; }
+.rt-top h1 { margin: 0 auto 0 0; font-family: var(--serif); font-weight: 400; font-size: 54px; line-height: 1.1; color: #2B1B5A; }
+.rt-week { display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 12px; border-radius: 22px; background: #fff; box-shadow: 0 6px 18px rgba(80, 40, 140, .12); }
+.rt-wd { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 58px; padding: 4px 0; border-radius: 14px; }
+.rt-wd b { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8C82A8; }
+.rt-wd span { display: flex; gap: 1px; }
+.rt-wd.is-today { background: #FFF1B8; }
+.rt-wd.is-today b { color: #2B1B5A; }
+.rt-wd.is-future { opacity: .45; }
+.rt-ws { display: grid; color: #D9D3E6; }
+.rt-ws.is-on { color: #FFB400; }
+.rt-ws.is-on svg { fill: currentColor; }
+.rt-total { display: flex; align-items: center; gap: 4px; margin-left: 8px; padding: 6px 14px; border-radius: 16px; background: linear-gradient(135deg, #FFC93C, #FF8A3D); color: #fff; }
+.rt-total b { font-size: 40px; line-height: 1; }
+.rt-total svg { fill: currentColor; }
+.rt-total small { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; max-width: 46px; line-height: 1.05; }
+
+/* ---- the two routines */
+.rt-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; min-height: 0; }
+.rt-panel { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 28px; min-height: 0; overflow: hidden; color: #fff; }
+.rt-panel--morning { background: linear-gradient(150deg, #FFB627 0%, #FF7A45 100%); }
+.rt-panel--evening { background: linear-gradient(150deg, #7B61FF 0%, #3A7BFF 100%); }
+.rt-panel:not(.is-current) { opacity: .88; }
+.rt-ph { display: flex; align-items: center; gap: 12px; padding: 0 6px; }
+.rt-ph b { font-size: 34px; font-weight: 800; }
+.rt-ph em { font-style: normal; font-size: 14px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, .28); }
+.rt-count { margin-left: auto; font-size: 30px; }
+
+.rt-tiles { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px; min-height: 0; }
+.rt-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  border-radius: 22px; background: #fff; color: #2B1B5A; padding: 10px;
+  box-shadow: 0 8px 0 rgba(0, 0, 0, .12);
+  transition: transform .12s ease, box-shadow .12s ease, background-color .2s ease;
+}
+.rt-tile:active { transform: translateY(5px); box-shadow: 0 3px 0 rgba(0, 0, 0, .12); }
+.rt-ic { width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; background: var(--k); color: #fff; }
+.rt-tile b { font-size: 26px; font-weight: 800; text-align: center; line-height: 1.15; }
+.rt-check { position: absolute; top: 12px; right: 12px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; border: 4px solid #E6E1F0; color: transparent; }
+.rt-tile.is-on { background: #2DCB8E; color: #fff; }
+.rt-tile.is-on .rt-ic { background: rgba(255, 255, 255, .25); }
+.rt-tile.is-on .rt-check { border-color: #fff; background: #fff; color: #2DCB8E; }
+.rt-tile.is-pop { animation: rt-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+.rt-tile.is-pop .rt-check { animation: rt-check .45s .05s cubic-bezier(.3, 1.8, .5, 1) both; }
+@keyframes rt-pop { 0% { transform: scale(.9); } 55% { transform: scale(1.07) rotate(-1.5deg); } 100% { transform: scale(1); } }
+@keyframes rt-check { 0% { transform: scale(0) rotate(-90deg); } 100% { transform: scale(1) rotate(0); } }
+
+/* All done: a big star over the panel */
+.rt-yay {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 2;
+  display: none; flex-direction: column; align-items: center; gap: 4px;
+  padding: 22px 38px; border-radius: 28px; background: #fff; color: #2B1B5A; box-shadow: 0 14px 40px rgba(0, 0, 0, .25);
+  pointer-events: none;
+}
+.rt-yay svg { color: #FFB400; fill: currentColor; }
+.rt-yay b { font-size: 36px; font-weight: 800; }
+.rt-yay span { font-size: 16px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8C82A8; }
+.rt-panel.is-cheer .rt-yay { display: flex; animation: rt-yay 2.6s ease both; }
+.rt-panel.is-cheer .rt-yay svg { animation: rt-spin 1s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes rt-yay { 0% { opacity: 0; transform: scale(.4); } 15% { opacity: 1; transform: scale(1.08); } 25% { transform: scale(1); } 80% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.9); } }
+@keyframes rt-spin { 0% { transform: scale(0) rotate(-180deg); } 100% { transform: scale(1) rotate(0); } }
+/* Finished: a gold star on the header stays */
+.rt-panel.is-done .rt-count::after { content: ' ★'; color: #FFE066; }
+
+/* Confetti */
+.rt-bit { position: absolute; z-index: 5; width: 12px; height: 18px; margin: -9px 0 0 -6px; border-radius: 3px; pointer-events: none; animation: rt-bit 1s cubic-bezier(.15, .7, .4, 1) forwards; }
+.rt-bit--round { width: 14px; height: 14px; border-radius: 50%; }
+@keyframes rt-bit {
+  0% { transform: translate(0, 0) rotate(0) scale(.6); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1); opacity: 0; }
+}

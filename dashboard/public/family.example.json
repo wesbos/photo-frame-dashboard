@@ -12,6 +12,18 @@
   "transit": [],
   "_commutes": "Optional weekday-morning leave-by countdowns, worked back from 'arrive'. Legs: drive/walk to an address (minutes are used until Google answers; live times need the Worker's GOOGLE_MAPS_KEY), stop (minutes spent at the last place, e.g. a drop-off), ttc (route and stop tags from the TTC feed, as for 'transit'; toPlace is where you get off). See js/commute.js.",
   "commutes": [],
+  "_routines": "Optional: the Routines tab's checklists (up to 6 steps each); without this, the built-in lists below. name: the child's name for the title. icon: shirt, bowl, tooth, backpack, plate, bath, apple, star, sun, moon, heart… (js/icons.js). Ticks stay on the frame and reset each day.",
+  "routines": {
+    "name": "",
+    "morning": [
+      { "label": "Clothes on", "icon": "shirt" }, { "label": "Breakfast", "icon": "bowl" },
+      { "label": "Brush teeth", "icon": "tooth" }, { "label": "Backpack ready", "icon": "backpack" }
+    ],
+    "evening": [
+      { "label": "Dinner done", "icon": "plate" }, { "label": "Bath", "icon": "bath" },
+      { "label": "Snack", "icon": "apple" }, { "label": "Brush teeth", "icon": "tooth" }
+    ]
+  },
   "_calendarColor": "The colour of every event. The events themselves come from your calendar's .ics link, served by the Cloudflare Worker (see worker/index.js).",
   "calendarColor": "#2D5BFF",
   "_events": "Optional extras typed in by hand, shown alongside the calendar. One-off: date (+ endDate for several all-day days). Weekly: repeat + days, optional from/until. Optional: start/end (no start = all day), where, notes, travel (minutes to get there).",

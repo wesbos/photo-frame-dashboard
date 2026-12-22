@@ -93,10 +93,14 @@
   function agenda() {
     var now = App.now(), next = App.nextEvent(), bins = App.binsTomorrow();
     var keep = function (e) { return !App.isBinReminder(e); };
-    var list = App.timedOn(now).filter(function (e) { return e.end > now && e !== next && keep(e); });
-    var head = 'Later today', day = now;
-    if (!list.length && !next) { day = App.addDays(App.dayStart(now), 1); list = App.timedOn(day).filter(keep); head = 'Tomorrow'; }
-    var rows = Math.max(1, AGENDA_ROWS - (bins.length ? 1 : 0) - (App.transitNow().length ? 1 : 0) - (App.commutes().length ? 1 : 0));
+    // Evenings with a dinner hero: the next event is listed here instead, and tomorrow has its own card.
+    var evening = phase() === 'evening', inHero = evening && App.dinnerOn(App.dayStart(now)) ? null : next;
+    var list = App.timedOn(now).filter(function (e) { return e.end > now && e !== inHero && keep(e); });
+    var head = evening ? 'Tonight' : 'Later today', day = now;
+    if (!list.length && !next && !evening) { day = App.addDays(App.dayStart(now), 1); list = App.timedOn(day).filter(keep); head = 'Tomorrow'; }
+    // The TTC and commute cards sit under the agenda, except in the morning (they're in the side column).
+    var under = phase() === 'morning' ? 0 : (App.transitNow().length ? 1 : 0) + (App.commutes().length ? 1 : 0);
+    var rows = Math.max(1, AGENDA_ROWS - (bins.length ? 1 : 0) - under);
     var shown = list.slice(0, rows), more = list.length - shown.length;
     return binBar(bins) + '<div class="label">' + head + '</div>' +
       (shown.length ? '<div class="h-ag-list" style="' + App.calStyle() + '">' + shown.map(function (e) {
@@ -125,8 +129,8 @@
   }
 
   // Live streetcar times, one card per stop: route, direction, and the next three arrivals.
-  function transit() {
-    var stops = App.transitNow(), go = commutes();
+  function transit(stopsOnly) {
+    var stops = App.transitNow(), go = stopsOnly ? '' : commutes();
     if (!stops.length) return go;
     return go + '<div class="h-ttc">' + stops.map(function (s) {
       var m = s.mins;
@@ -180,29 +184,114 @@
     }).join('') + '</div>';
   }
 
-  function paint() {
-    var el = V.el;
-    el.querySelector('.h-clock').innerHTML = clock();
-    el.querySelector('.h-weather').innerHTML = weather();
-    el.querySelector('.h-hero-slot').innerHTML = hero();
-    el.querySelector('.h-agenda').innerHTML = agenda();
-    el.querySelector('.h-ttc-slot').innerHTML = transit();
-    el.querySelector('.h-meals').innerHTML = meals();
-    el.querySelector('.h-week').innerHTML = comingUp();
+  // ------------------------------------------------------------ time of day
+  // Morning (5–10 AM): getting out the door. Evening (from 4 PM): dinner and tomorrow.
+  // The rest of the day: what's next, and the meals.
+  function phase() {
+    var h = App.now().getHours();
+    return h >= 5 && h < 10 ? 'morning' : h >= 16 || h < 5 ? 'evening' : 'day';
   }
+
+  // Morning side column: when everyone leaves, the streetcars, and what today's weather means.
+  function outTheDoor() {
+    var go = commutes(), stops = transit(true);
+    var W = D.weather, day = W && W.days && W.days[0], uv = App.uvToday();
+    var today = App.dayStart(App.now()), dn = App.dinnerOn(today), warn = App.fridgeWarning(dn);
+    var facts = [];
+    if (day) facts.push('<span>' + App.icon(day.c, 26) + '<b class="num">' + day.hi + '° / ' + day.lo + '°</b></span>');
+    if (day && day.p >= 30) facts.push('<span>' + App.icon('drop', 22) + '<b>' + day.p + '%</b> ' + (day.snow >= 0.5 ? 'snow' : 'rain') + '</span>');
+    if (uv && uv.max >= 3) facts.push('<span>' + App.icon('sun', 22) + '<b>UV ' + uv.max + '</b></span>');
+    return '<div class="label">' + App.icon('door', 18) + 'Out the door</div>' +
+      (go ? go : '<div class="h-free serif"><i>No commutes this morning</i></div>') +
+      stops +
+      (facts.length ? '<div class="h-out-wx" data-go="weather"><small>Today</small><div class="h-out-facts">' + facts.join('') + '</div></div>' : '') +
+      (dn ? '<button class="h-out-meal' + (warn ? ' is-warn' : '') + '" data-meal-day="' + (+today) + '">' + App.icon('utensils', 20) +
+        '<span><b>Tonight:</b> ' + App.esc(dn.name) + (warn ? '<small>' + App.esc(warn) + '</small>' : '') + '</span></button>' : '');
+  }
+
+  // Evening main column: tonight's dinner, big. Falls back to the next event when there's none.
+  function dinnerHero() {
+    var today = App.dayStart(App.now()), dn = App.dinnerOn(today);
+    if (!dn) return hero();
+    var r = dn.recipe, warn = App.fridgeWarning(dn);
+    var line = warn || dn.notes || (r && r.reheat) || (r ? 'Tap for the recipe' : '');
+    return '<button class="h-hero h-hero--dinner' + (warn ? ' is-warn' : '') + '" data-meal-day="' + (+today) + '">' +
+      '<div class="h-hero-main"><div class="label label--light">' + App.icon('utensils', 18) + 'Tonight’s dinner</div>' +
+      '<div class="h-hero-title serif">' + App.esc(dn.name) + '</div>' +
+      (line ? '<div class="h-hero-meta">' + App.esc(line) + '</div>' : '') +
+      (r && r.totalMinutes && !r.reheat ? '<div class="h-hero-foot"><span class="pill">' + App.icon('clock', 20) + App.fmt.mins(r.totalMinutes) + ' to make</span></div>' : '') +
+      '</div></button>';
+  }
+
+  // Tomorrow morning's leave times (typical traffic), for getting ready the night before.
+  function leaving(day) {
+    var list = App.commutesOn ? App.commutesOn(day) : [];
+    if (!list.length) return '';
+    return '<div class="h-tm-go">' + App.icon('door', 20) + '<small>Leaving</small>' + list.map(function (p) {
+      return '<span><b>' + App.esc(p.name) + '</b> ' + App.fmt.time(p.leave, false) + '</span>';
+    }).join('') + '</div>';
+  }
+
+  // Evening side column: tomorrow at a glance.
+  function tomorrowCard() {
+    var day = App.addDays(App.dayStart(App.now()), 1);
+    var W = D.weather, wd = W && W.days ? W.days.filter(function (d) { return App.sameDay(d.date, day); })[0] : null;
+    var timed = App.timedOn(day).filter(function (e) { return !App.isBinReminder(e) && e.start >= day; });
+    var ad = App.allDayOn(day), first = timed[0], rest = timed.slice(1, 4);
+    var dn = App.dinnerOn(day), prep = App.prepOn(day);
+    return '<div class="label">Tomorrow · ' + App.fmt.day(day) + '</div>' +
+      (wd ? '<div class="h-tm-wx" data-go="weather">' + App.icon(wd.c, 34) + '<b class="num">' + wd.hi + '° / ' + wd.lo + '°</b>' +
+        '<span>' + (wd.p >= 30 ? wd.p + '% ' + (wd.snow >= 0.5 ? 'snow' : 'rain') : 'Dry') + (wd.sunrise ? ' · sunrise ' + App.fmt.time(wd.sunrise) : '') + '</span></div>' : '') +
+      (ad.length ? '<div class="h-allday">' + ad.slice(0, 2).map(function (e) {
+        return '<button class="h-sum-chip" data-ev="' + e.id + '">' + App.esc(e.title) + '</button>';
+      }).join('') + (ad.length > 2 ? '<small>+' + (ad.length - 2) + '</small>' : '') + '</div>' : '') +
+      (first ? '<button class="h-tm-first" style="' + App.calStyle() + '" data-ev="' + first.id + '"><small>First up</small>' +
+        '<span class="num">' + App.fmt.time(first.start, false) + '<i>' + App.fmt.ampm(first.start) + '</i></span>' +
+        '<b class="serif">' + App.esc(first.title) + '</b></button>'
+        : '<div class="h-tm-none serif"><i>Nothing on the calendar</i></div>') +
+      (rest.length ? '<div class="h-tm-rest">' + rest.map(function (e) {
+        return '<button data-ev="' + e.id + '"><span class="num">' + App.fmt.time(e.start) + '</span><b>' + App.esc(e.title) + '</b></button>';
+      }).join('') + (timed.length > 4 ? '<button data-day="' + (+day) + '"><span></span><b>+' + (timed.length - 4) + ' more</b></button>' : '') + '</div>' : '') +
+      leaving(day) +
+      '<button class="h-tm-meal" data-meal-day="' + (+day) + '">' + App.icon('utensils', 20) +
+        '<span>' + (dn ? '<b>Dinner:</b> ' + App.esc(dn.name) : '<i class="serif">' + (App.planned(day) ? 'No dinner planned' : 'No meal plan yet') + '</i>') +
+        (prep ? ' · <b>prep session</b>' : '') + '</span></button>';
+  }
+
+  var BUILT = '';
+  function paint() {
+    var el = V.el, ph = phase();
+    if (BUILT !== ph) {
+      // Same grid, different blocks per time of day.
+      var side = ph === 'morning' ? '<div class="h-out card"></div>'
+        : ph === 'evening' ? '<div class="h-tm card"></div>'
+          : '<div class="h-meals card"></div><div class="h-week card"></div>';
+      el.firstChild.className = 'home home--' + ph;
+      el.firstChild.innerHTML =
+        '<div class="h-clock" data-go="calendar"></div>' +
+        '<div class="h-weather"></div>' +
+        '<div class="h-main"><div class="h-hero-slot"></div><div class="h-agenda"></div><div class="h-ttc-slot"></div></div>' +
+        '<div class="h-side">' + side + '</div>';
+      BUILT = ph;
+    }
+    var q = function (s) { return el.querySelector(s); };
+    q('.h-clock').innerHTML = clock();
+    q('.h-weather').innerHTML = weather();
+    q('.h-hero-slot').innerHTML = ph === 'evening' ? dinnerHero() : hero();
+    q('.h-agenda').innerHTML = agenda();
+    q('.h-ttc-slot').innerHTML = ph === 'morning' ? '' : transit();
+    if (ph === 'morning') q('.h-out').innerHTML = outTheDoor();
+    else if (ph === 'evening') q('.h-tm').innerHTML = tomorrowCard();
+    else { q('.h-meals').innerHTML = meals(); q('.h-week').innerHTML = comingUp(); }
+  }
+  App.homePhase = phase;
 
   App.register('home', {
     show: function (el) {
       V.el = el;
       if (!el.firstChild) {
-        el.innerHTML = '<div class="home">' +
-          '<div class="h-clock" data-go="calendar"></div>' +
-          '<div class="h-weather"></div>' +
-          '<div class="h-main"><div class="h-hero-slot"></div><div class="h-agenda"></div><div class="h-ttc-slot"></div></div>' +
-          '<div class="h-side">' +
-          '  <div class="h-meals card"></div>' +
-          '  <div class="h-week card"></div>' +
-          '</div></div>';
+        el.innerHTML = '<div class="home"></div>';
+        BUILT = '';
         el.addEventListener('click', function (e) {
           var ev = e.target.closest('[data-ev]');
           if (ev) { App.eventSheet(App.findEvent(ev.dataset.ev)); return; }
@@ -217,36 +306,8 @@
       paint();
     }
   });
-  // Every minute: the clock, the next-up countdown and the agenda (events end and drop off).
-  // Meals on the hour, weather whenever a new forecast arrives.
-  App.on('minute', function (n) {
-    if (!V.el || !V.el.firstChild) return;
-    V.el.querySelector('.h-clock').innerHTML = clock();
-    V.el.querySelector('.h-hero-slot').innerHTML = hero();
-    V.el.querySelector('.h-agenda').innerHTML = agenda();
-    V.el.querySelector('.h-ttc-slot').innerHTML = transit();
-    if (n.getMinutes() === 0) {
-      V.el.querySelector('.h-weather').innerHTML = weather();
-      V.el.querySelector('.h-meals').innerHTML = meals();
-      if (n.getHours() === 0) V.el.querySelector('.h-week').innerHTML = comingUp();
-    }
-  });
-  App.on('weather', function () { if (V.el && V.el.firstChild) V.el.querySelector('.h-weather').innerHTML = weather(); });
-  App.on('data', function () { if (App.current === 'home') paint(); });
-  // New times: the cards, and the agenda (it shows one row fewer while the cards are up).
-  App.on('commute', function () {
-    if (!V.el || !V.el.firstChild) return;
-    V.el.querySelector('.h-ttc-slot').innerHTML = transit();
-    V.el.querySelector('.h-agenda').innerHTML = agenda();
-  });
-  App.on('transit', function () {
-    if (!V.el || !V.el.firstChild) return;
-    V.el.querySelector('.h-ttc-slot').innerHTML = transit();
-    V.el.querySelector('.h-agenda').innerHTML = agenda();
-  });
-  App.on('meals', function () {
-    if (!V.el || !V.el.firstChild) return;
-    V.el.querySelector('.h-meals').innerHTML = meals();
-    V.el.querySelector('.h-week').innerHTML = comingUp();
-  });
+  // The whole page is small: repaint it every minute and whenever any of its data changes
+  // (that also switches the layout at 5 AM, 10 AM and 4 PM).
+  function repaint() { if (V.el && V.el.firstChild) paint(); }
+  ['minute', 'weather', 'data', 'commute', 'transit', 'meals'].forEach(function (ev) { App.on(ev, repaint); });
 })();

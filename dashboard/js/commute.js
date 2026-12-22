@@ -133,6 +133,14 @@
       .sort(function (a, b) { return a.leave - b.leave; });
   };
 
+  // Another day's commutes (for the evening's "tomorrow"), from the typical times.
+  App.commutesOn = function (day) {
+    var d = App.dayStart(day);
+    return D.commutes.filter(function (c) { return (c.days || [1, 2, 3, 4, 5]).indexOf(d.getDay()) >= 0; })
+      .map(function (c) { return plan(c, d); })
+      .sort(function (a, b) { return a.leave - b.leave; });
+  };
+
   // One line about how they get there, for the cards.
   App.commuteDetail = function (p) {
     var bits = [];

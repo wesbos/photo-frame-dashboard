@@ -126,6 +126,55 @@
 
 .h-wx-stale { font-family: var(--sans); font-size: var(--fs-min); color: var(--mute); }
 
+/* ---- morning side column: out the door */
+.h-out { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+.h-out .h-go, .h-out .h-ttc { grid-auto-flow: row; grid-auto-columns: auto; }
+.h-out .h-go-c { height: 92px; }
+.h-out .h-go-n small { font-size: 30px; }
+.h-out .h-go-m b { font-size: 30px; }
+.h-out .h-go-m small { font-size: 14px; }
+.h-out .h-ttc-s { height: 58px; background: var(--paper); }
+.h-out-wx { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+.h-out-facts { display: flex; gap: 18px; align-items: center; }
+.h-out-facts span { display: flex; align-items: center; gap: 6px; font-size: 18px; }
+.h-out-facts b { font-size: 22px; font-weight: 800; }
+.h-out-wx { display: flex; align-items: center; gap: 16px; }
+.h-out-wx > small { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.h-out-meal { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 12px; border-radius: var(--r-s); background: var(--paper); text-align: left; font-size: 17px; }
+.h-out-meal span { min-width: 0; display: flex; flex-direction: column; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.h-out-meal small { font-size: 14px; color: #B0006A; font-weight: 700; white-space: normal; }
+
+/* ---- evening: dinner as the hero, tomorrow on the side */
+.h-hero--dinner { background: var(--ink); color: var(--paper); text-align: left; }
+.h-hero--dinner .h-hero-title { white-space: normal; font-size: 64px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin: 6px 0 4px; }
+.h-hero--dinner .label { display: flex; align-items: center; gap: 8px; }
+.h-hero--dinner .h-hero-meta { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; line-height: 1.3; }
+.h-hero--dinner .pill { background: rgba(255, 255, 255, .14); color: var(--paper); }
+.h-hero--dinner.is-warn .h-hero-meta { color: #FFB3D9; opacity: 1; }
+.h-tm { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; }
+.h-tm-wx { display: flex; align-items: center; gap: 10px; }
+.h-tm-wx b { font-size: 26px; }
+.h-tm-wx span { font-size: 17px; color: var(--ink-2); }
+.h-tm .h-allday { margin-top: 0; }
+.h-tm-first { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 14px 18px; border-radius: var(--r-s); background: var(--c); color: var(--c-ink); text-align: left; min-width: 0; }
+.h-tm-first small { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .85; }
+.h-tm-first span { font-size: 46px; line-height: 1; }
+.h-tm-first i { font-style: normal; font-size: 16px; font-weight: 800; letter-spacing: .08em; margin-left: 4px; }
+.h-tm-first b { font-size: 34px; font-weight: 400; line-height: 1.15; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-tm-none { font-size: 26px; color: var(--mute); padding: 8px 2px; }
+.h-tm-rest { display: flex; flex-direction: column; }
+.h-tm-rest button { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); text-align: left; width: 100%; }
+.h-tm-rest button:first-child { border-top: 0; }
+.h-tm-rest span { font-size: 16px; font-weight: 800; color: var(--ink-2); }
+.h-tm-rest b { font-size: 19px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-tm-go { margin-top: auto; display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: var(--r-s); background: var(--ink); color: var(--paper); font-size: 20px; }
+.h-tm-go small { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin-left: -6px; }
+.h-tm-go b { font-weight: 800; }
+.h-tm-go + .h-tm-meal { margin-top: 0; }
+.h-tm-meal { margin-top: auto; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 12px; border-radius: var(--r-s); background: var(--paper); text-align: left; font-size: 18px; }
+.h-tm-meal span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home--morning .h-side, .home--evening .h-side { grid-template-rows: minmax(0, 1fr); }
+
 /* ---- side column: today's meals + coming up */
 .h-side { grid-column: 8 / 13; display: grid; grid-template-rows: 1fr auto; grid-template-columns: minmax(0, 1fr); gap: 16px; min-height: 0; min-width: 0; }
 .h-meals { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }

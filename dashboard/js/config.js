@@ -113,6 +113,10 @@
     cfg = cfg || {};
     if (cfg.location) D.location = Object.assign({}, D.location, cfg.location);
     if (cfg.night) App.setNight(cfg.night);
+    if (cfg.routines && cfg.routines.morning && cfg.routines.evening) {
+      var steps = function (l) { return l.filter(function (s) { return s && s.label; }).slice(0, 6); };
+      D.routines = { name: cfg.routines.name || '', morning: steps(cfg.routines.morning), evening: steps(cfg.routines.evening) };
+    }
     D.commutes = (cfg.commutes || []).filter(function (c) { return c && c.name && c.arrive && c.legs; });
     D.transitStops = (cfg.transit || []).filter(function (s) { return s && s.route && s.stop; })
       .map(function (s) { return { route: String(s.route), stop: String(s.stop), name: s.name, toward: s.toward }; });
