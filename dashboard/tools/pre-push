@@ -37,7 +37,7 @@ while read -r lref lsha rref rsha; do
     text=$(git show --format='%an <%ae>%n%cn <%ce>%n%B' "$c")
     hit=""
     # awk, not grep -iF -f: Git for Windows' grep aborts on that combination.
-    if [ -s "$pat" ] && printf '%s\n' "$text" | awk '
+    if [ -s "$pat" ] && printf '%s\n' "$text" | LC_ALL=C awk '
         NR == FNR { sub(/\r$/, ""); if (length($0)) p[++n] = tolower($0); next }
         { l = tolower($0); for (i = 1; i <= n; i++) if (index(l, p[i])) { found = 1; exit } }
         END { exit found ? 0 : 1 }' "$pat" -; then hit="a private word or secret"; fi
