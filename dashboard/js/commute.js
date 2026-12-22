@@ -1,11 +1,13 @@
 // Weekday-morning leave-by countdowns, from "commutes" in family.json. Each commute starts at
 // "start" and is a list of legs, worked backwards from the "arrive" time:
-//   { "mode": "drive" | "walk", "to": "<address>", "minutes": 6 }   (minutes: used until Google answers)
+//   { "mode": "drive", "to": "<address>", "minutes": 25 }            (minutes: used until Google answers)
+//   { "mode": "walk", "to": "<address>", "minutes": 6 }              (always these minutes)
 //   { "mode": "stop", "minutes": 10, "label": "Drop-off" }           (time spent at the last place)
 //   { "mode": "ttc", "route": "504", "from": "<stop tag>", "to": "<stop tag>", "toPlace": "<address>", "minutes": 28 }
-// Drive and walk times come from Google (live traffic) through the Worker's /route, when its
-// GOOGLE_MAPS_KEY is set. TTC legs use the live feed: the latest streetcar that gets there in time,
-// matched by trip between the two stops. Shown from "showFrom" until ten minutes after leaving.
+// Drive times (live traffic) and ride times come from Google through the Worker's /route, when its
+// GOOGLE_MAPS_KEY is set; until then, the set minutes. Walks don't change, so they're never asked.
+// Which streetcar comes from the TTC's live feed: the latest one that, with the ride time, gets
+// there in time. Shown from "showFrom" until ten minutes after leaving.
 (function () {
   'use strict';
   var D = window.DATA;
@@ -27,7 +29,7 @@
   function legs(c) {
     var place = c.start, out = [];
     (c.legs || []).forEach(function (l) {
-      out.push(Object.assign({ from: place }, l));
+      out.push(Object.assign({ from: place, fromPlace: place }, l));  // a ttc leg's "from" is its stop tag
       if (l.mode === 'drive' || l.mode === 'walk') place = l.to;
       if (l.mode === 'ttc') place = l.toPlace || place;
     });
@@ -50,11 +52,20 @@
     if (!anyActive() || document.hidden) return;
     var n = App.now(), seen = {};
     D.commutes.filter(function (c) { return activeToday(c, n); }).forEach(function (c) {
+      var p = plan(c, n);
       legs(c).forEach(function (l) {
-        if ((l.mode !== 'drive' && l.mode !== 'walk') || !l.from || !l.to || seen[key(l)]) return;
+        // Drives (live traffic) and streetcar rides. Walking times don't change: walks use their minutes.
+        var body;
+        if (l.mode === 'drive' && l.from && l.to) body = { mode: 'DRIVE', from: l.from, to: l.to };
+        // The ride around when they'd catch it, to five minutes, so the Worker's cache can answer repeats.
+        if (l.mode === 'ttc' && l.fromPlace && l.toPlace && p.ride) {
+          body = { mode: 'TRANSIT', from: l.fromPlace, to: l.toPlace, route: l.route,
+            departAt: new Date(Math.round(p.ride.dep / 300000) * 300000).toISOString() };
+        }
+        if (!body || seen[key(l)]) return;
         seen[key(l)] = 1;
         fetch('route', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode: l.mode === 'drive' ? 'DRIVE' : 'WALK', from: l.from, to: l.to }) })
+          body: JSON.stringify(body) })
           .then(function (r) { return r.json(); })
           .then(function (j) {
             if (j && typeof j.minutes === 'number') { live[key(l)] = { minutes: j.minutes, typical: j.typical, at: Date.now() }; App.emit('commute'); }
@@ -103,12 +114,14 @@
     var t = +at(now, c.arrive), drive = 0, traffic = false, usual = 0, ride = null;
     legs(c).reverse().forEach(function (l) {
       if (l.mode === 'ttc') {
-        // Only cars still to come (or just gone), arriving in time and not absurdly early.
-        var fits = (trips[ttcKey(l)] || []).filter(function (x) { return x.arr <= t && x.arr > t - 45 * 60000 && x.dep > +now - GONE; });
+        // Ride time from Google (or the set minutes); the car itself from the TTC's live feed: the
+        // latest one that gets there in time, still to come (or just gone) and not absurdly early.
+        var g = live[key(l)], rideMs = (g ? g.minutes : (l.minutes || 0)) * 60000;
+        var fits = (trips[ttcKey(l)] || []).filter(function (x) { return x.dep + rideMs <= t && x.dep > t - rideMs - 45 * 60000 && x.dep > +now - GONE; });
         var best = fits[fits.length - 1];
         if (best) { ride = { dep: best.dep, live: true }; t = best.dep - 60000; }  // a minute to spare at the stop
-        else { t -= (l.minutes || 0) * 60000; ride = { dep: t, live: false }; t -= 60000; }
-        ride.route = l.route;
+        else { t -= rideMs; ride = { dep: t, live: false }; t -= 60000; }
+        ride.route = l.route; ride.mins = Math.round(rideMs / 60000); ride.google = !!g;
         return;
       }
       var got = (l.mode === 'drive' || l.mode === 'walk') && live[key(l)];
@@ -145,15 +158,16 @@
   App.commuteDetail = function (p) {
     var bits = [];
     if (p.drive) bits.push('Drive ' + p.drive + ' min' + (p.traffic ? (p.drive - p.usual >= 3 ? ', ' + (p.drive - p.usual) + ' min of traffic' : ' with traffic') : ''));
-    if (p.ride) bits.push(p.ride.route + (p.ride.live ? ' at ' : ' around ') + App.fmt.time(new Date(p.ride.dep), false));
+    if (p.ride) bits.push(p.ride.route + (p.ride.live ? ' at ' : ' around ') + App.fmt.time(new Date(p.ride.dep), false) + (p.ride.google ? ', ' + p.ride.mins + ' min ride' : ''));
     bits.push('arrive ' + App.fmt.time(p.arrive, false));
     return bits.join(' · ');
   };
 
-  function kick() { if (anyActive()) { refreshRoutes(); refreshTtc(); } }
+  // wasActive: already started for this morning, so the minute tick doesn't start it again.
+  var wasActive = false;
+  function kick() { wasActive = anyActive(); if (wasActive) { refreshRoutes(); refreshTtc(); } }
   App.on('ready', kick);
   // Start when the morning window opens (checked each minute) and after the screen wakes.
-  var wasActive = false;
   App.on('minute', function () { var a = anyActive(); if (a && !wasActive) kick(); wasActive = a; if (a) App.emit('commute'); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) kick(); });
   App.refreshCommutes = kick;

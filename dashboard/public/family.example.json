@@ -10,7 +10,7 @@
   "night": { "start": "22:00", "end": "6:30" },
   "_transit": "Optional live TTC times on Today and the idle screen. 'stop' is the stop tag in the TTC's real-time feed, one per direction: find it in https://webservices.umoiq.com/service/publicJSONFeed?command=routeConfig&a=ttc&r=<route> (each stop's 'tag'; the 'direction' list shows which way it serves). Each entry: { \"route\": \"504\", \"stop\": \"<tag>\", \"name\": \"King\", \"toward\": \"Westbound\" }.",
   "transit": [],
-  "_commutes": "Optional weekday-morning leave-by countdowns, worked back from 'arrive'. Legs: drive/walk to an address (minutes are used until Google answers; live times need the Worker's GOOGLE_MAPS_KEY), stop (minutes spent at the last place, e.g. a drop-off), ttc (route and stop tags from the TTC feed, as for 'transit'; toPlace is where you get off). See js/commute.js.",
+  "_commutes": "Optional weekday-morning leave-by countdowns, worked back from 'arrive'. Legs: drive to an address (minutes are used until Google answers with live traffic; that needs the Worker's GOOGLE_MAPS_KEY), walk to an address (always its minutes),stop (minutes spent at the last place, e.g. a drop-off), ttc (route and stop tags from the TTC feed, as for 'transit'; toPlace is where you get off). See js/commute.js.",
   "commutes": [],
   "_routines": "Optional: the Routines tab's checklists (up to 6 steps each); without this, the built-in lists below. name: the child's name for the title. icon: shirt, bowl, tooth, backpack, plate, bath, apple, star, sun, moon, heart… (js/icons.js). Ticks stay on the frame and reset each day.",
   "routines": {
