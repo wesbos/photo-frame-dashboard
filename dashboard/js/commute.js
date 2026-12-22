@@ -40,7 +40,7 @@
 
   function activeToday(c, now) {
     var days = c.days || [1, 2, 3, 4, 5];
-    if (days.indexOf(now.getDay()) < 0) return false;
+    if (days.indexOf(now.getDay()) < 0 || App.dayOff(now)) return false;  // holidays, "closed" days
     var from = at(now, c.showFrom || '6:00'), arrive = at(now, c.arrive);
     return from && arrive && now >= from && now < arrive;
   }
@@ -149,6 +149,7 @@
   // Another day's commutes (for the evening's "tomorrow"), from the typical times.
   App.commutesOn = function (day) {
     var d = App.dayStart(day);
+    if (App.dayOff(d)) return [];
     return D.commutes.filter(function (c) { return (c.days || [1, 2, 3, 4, 5]).indexOf(d.getDay()) >= 0; })
       .map(function (c) { return plan(c, d); })
       .sort(function (a, b) { return a.leave - b.leave; });

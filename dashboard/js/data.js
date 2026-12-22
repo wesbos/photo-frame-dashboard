@@ -15,6 +15,8 @@ window.DATA = (function () {
     air: null, // { aqi, pm25, peak, fetched } (US AQI)
     transitStops: [], // from family.json "transit"
     commutes: [], // from family.json "commutes" (see js/commute.js)
+    daysOff: [], // family.json "daysOff": extra dates with no commutes (holidays: js/holidays.js)
+    holidayOptions: { civic: true }, // family.json "civicHoliday": false to work that Monday
     routines: null, // from family.json "routines" (see js/views/routines.js); null = the built-in lists
     transit: null, // { stops: [{ route, name, toward, stopTitle, times: [ms] }], fetched }
     _eid: function () { return 'e' + (++n); }

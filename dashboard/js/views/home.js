@@ -202,7 +202,7 @@
     if (day && day.p >= 30) facts.push('<span>' + App.icon('drop', 22) + '<b>' + day.p + '%</b> ' + (day.snow >= 0.5 ? 'snow' : 'rain') + '</span>');
     if (uv && uv.max >= 3) facts.push('<span>' + App.icon('sun', 22) + '<b>UV ' + uv.max + '</b></span>');
     return '<div class="label">' + App.icon('door', 18) + 'Out the door</div>' +
-      (go ? go : '<div class="h-free serif"><i>No commutes this morning</i></div>') +
+      (go ? go : '<div class="h-free serif"><i>' + (App.dayOff(today) ? 'No commutes today · ' + App.esc(App.dayOff(today)) : 'No commutes this morning') + '</i></div>') +
       stops +
       (facts.length ? '<div class="h-out-wx" data-go="weather"><small>Today</small><div class="h-out-facts">' + facts.join('') + '</div></div>' : '') +
       (dn ? '<button class="h-out-meal' + (warn ? ' is-warn' : '') + '" data-meal-day="' + (+today) + '">' + App.icon('utensils', 20) +
@@ -226,6 +226,8 @@
   // Tomorrow morning's leave times (typical traffic), for getting ready the night before.
   function leaving(day) {
     var list = App.commutesOn ? App.commutesOn(day) : [];
+    var off = D.commutes.length && day.getDay() > 0 && day.getDay() < 6 && App.dayOff(day);
+    if (off) return '<div class="h-tm-go is-off">' + App.icon('door', 20) + '<small>No commute</small><span>' + App.esc(off) + '</span></div>';
     if (!list.length) return '';
     return '<div class="h-tm-go">' + App.icon('door', 20) + '<small>Leaving</small>' + list.map(function (p) {
       return '<span><b>' + App.esc(p.name) + '</b> ' + App.fmt.time(p.leave, false) + '</span>';

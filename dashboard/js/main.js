@@ -11,6 +11,7 @@ import './weather.js';
 import './mealplan.js';
 import './album.js';
 import './slideshow.js';
+import './holidays.js';
 import './transit.js';
 import './commute.js';
 import './views/home.js';

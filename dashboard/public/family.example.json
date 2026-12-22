@@ -12,6 +12,9 @@
   "transit": [],
   "_commutes": "Optional weekday-morning leave-by countdowns, worked back from 'arrive'. Legs: drive to an address (minutes are used until Google answers with live traffic; that needs the Worker's GOOGLE_MAPS_KEY), walk to an address (always its minutes),stop (minutes spent at the last place, e.g. a drop-off), ttc (route and stop tags from the TTC feed, as for 'transit'; toPlace is where you get off). See js/commute.js.",
   "commutes": [],
+  "_daysOff": "Commutes are skipped on Ontario's public holidays (worked out each year, with weekend ones moved to the next weekday) and on days with an all-day event that has 'closed' in its title. List any other days off here as YYYY-MM-DD. The Civic Holiday (first Monday in August) counts as a day off; set civicHoliday to false if you work it.",
+  "daysOff": [],
+  "civicHoliday": true,
   "_routines": "Optional: the Routines tab's checklists (up to 6 steps each); without this, the built-in lists below. name: the child's name for the title. icon: shirt, bowl, tooth, backpack, plate, bath, apple, star, sun, moon, heart… (js/icons.js). Ticks stay on the frame and reset each day.",
   "routines": {
     "name": "",

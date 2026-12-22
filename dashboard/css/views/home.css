@@ -170,6 +170,8 @@
 .h-tm-go { margin-top: auto; display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: var(--r-s); background: var(--ink); color: var(--paper); font-size: 20px; }
 .h-tm-go small { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin-left: -6px; }
 .h-tm-go b { font-weight: 800; }
+.h-tm-go.is-off { background: var(--paper); color: var(--ink); }
+.h-tm-go.is-off span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .h-tm-go + .h-tm-meal { margin-top: 0; }
 .h-tm-meal { margin-top: auto; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 12px; border-radius: var(--r-s); background: var(--paper); text-align: left; font-size: 18px; }
 .h-tm-meal span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

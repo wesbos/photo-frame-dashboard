@@ -118,6 +118,9 @@
       D.routines = { name: cfg.routines.name || '', morning: steps(cfg.routines.morning), evening: steps(cfg.routines.evening) };
     }
     D.commutes = (cfg.commutes || []).filter(function (c) { return c && c.name && c.arrive && c.legs; });
+    // No commutes on these dates (YYYY-MM-DD), besides holidays and "closed" days (js/holidays.js).
+    D.daysOff = [].concat(cfg.daysOff || []).filter(function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(s); });
+    D.holidayOptions = { civic: cfg.civicHoliday !== false };
     D.transitStops = (cfg.transit || []).filter(function (s) { return s && s.route && s.stop; })
       .map(function (s) { return { route: String(s.route), stop: String(s.stop), name: s.name, toward: s.toward }; });
     if (cfg.calendarColor) {
