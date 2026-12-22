@@ -14,3 +14,4 @@ kiosk/build
 .photo-albums
 # Your family's real config. Start from public/family.example.json.
 public/family.json
+.google-maps-key
