@@ -130,6 +130,8 @@
       node.classList.add('is-in');
       node.style.opacity = '';
       old.forEach(function (o) { o.remove(); });
+      // The <img> listeners keep this scope alive. Without this, each slide keeps the one before it, back to page load.
+      old = null;
     }
     if (first && !first.complete) { first.addEventListener('load', show); first.addEventListener('error', show); setTimeout(show, 2500); }
     else show();
