@@ -63,6 +63,35 @@ adb shell wm density
 Match the firmware and board before considering any system changes. A working root
 shell gives broad access; this report does not establish the state of ADB authentication.
 
+### Second unit: Windows USB and Home key checks
+
+On a second `Classic10` with the same `astar_ococci` product and
+`Classic10_A33M187_20250910-1617_V09` build, Windows reported USB VID `1f3a`,
+PID `1007` and ADB interface `MI_01`. The existing driver worked on that PC.
+Platform Tools 35.0.2 over USB gave a root shell and completed sustained reads.
+This unit used Firefox. The WebView upgrade below was tested on the Mac unit.
+
+ADB over Wi-Fi repeatedly went offline on the Windows unit while touch still
+worked. This happened with both 37.0.1 and 35.0.2. One read returned only
+221,184 of the expected 4,194,304 bytes despite a zero host exit code.
+Check the byte count before trusting a capture. The cause was not isolated.
+
+If selecting a Home app appears to do nothing, check Android's setup state.
+After matching the unit above, replace `SERIAL` with its local ADB serial.
+These commands only read settings:
+
+```sh
+adb -s SERIAL shell settings get global device_provisioned
+adb -s SERIAL shell settings get secure user_setup_complete
+```
+
+On the Windows unit, both returned `0` and Home did not open the selected
+Rootless Launcher. After the owner recorded the original values and changed
+both to `1`, Home opened Rootless. The settings survived a restart. The two
+flags were not tested separately. They affect Android setup beyond launcher
+selection, so don't change them routinely. Restoring this unit's original
+values could also bring back the Home key problem.
+
 ## Backup scope and WebView upgrade
 
 Private live backups were captured for eMMC boot0/boot1 and the bootloader, env, boot,
