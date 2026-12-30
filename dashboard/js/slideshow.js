@@ -63,6 +63,7 @@
     }
   };
 
+  // Set keepHistory to false for always-on views with no Previous control.
   App.Slideshow = function (el, opts) {
     this.el = el;
     this.o = Object.assign({ layout: 'auto', interval: 15000, captions: true }, opts || {});
@@ -139,7 +140,7 @@
   S.next = function () {
     var s = this.pick();
     if (!s) return;
-    if (this.current) this.history.push(this.current);
+    if (this.current && this.o.keepHistory !== false) this.history.push(this.current);
     this.render(s);
     this.restart();
   };
