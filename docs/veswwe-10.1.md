@@ -282,8 +282,9 @@ there is no general-purpose upgrade image or installation recipe in this PR.
 | Display and touch | The owner confirmed Settings, calibrated taps and scrolling on the physical panel. The source multitouch driver retains this unit's exact original touchscreen-controller firmware/config, with owner approval and recorded hashes. |
 | GPU rendering | Source-built Mesa/Panfork reports `Mali-G31 (Panfork)`, OpenGL ES 3.1. A normal Android GLSurfaceView app, using its default 16-bit depth configuration, passed 300 alternating-color frames with center/corner pixel readbacks. Two concurrent native GPU processes also passed 300 frames each. |
 | Android canvas | A public `HardwareRenderer`/`RenderNode` test passed ten image readbacks; graphics diagnostics reported `Pipeline=Skia (OpenGL)`. A subsequent full boot with `ro.hardware.egl=mesa` also rendered ordinary Settings with that pipeline, and a camera check showed Settings on the panel. |
+| Presentation | The source DRM composer now imports minigbm DMA-BUFs for direct KMS scanout of the GPU-composed image. After a normal reboot, its descriptors included DRM card/render nodes and DMA-BUFs, with no fbdev descriptor or temporary mount. A 300-frame pixel-checking app measured 22.7 fps, compared with about 6 fps through the earlier CPU-copy path. Final physical panel/touch acceptance of this DRM profile is pending. |
 | Speaker | An output-only source TinyALSA HAL played normal Android AudioTrack tests at 48 kHz stereo and 44.1 kHz mono. Playback heads reached 16,800 and 15,435 frames respectively. An independent microphone recording detected both expected original 1 kHz diagnostic tones, including the resampled mono test. Test volume was restored after each run; frame microphone capture remains disabled. |
-| Boot selection | Source graphics/audio files are installed on SD alongside the original source-built software-rendering modules. Standard Android property imports select Mesa when the kernel supplies `androidboot.dp100.graphics=mesa`; absent that flag, a tested normal boot retains SwiftShader. After the timed USB RAM test, the resource-only update passed full readback and byte comparison, and the complete Mesa profile cold-booted. The cold boot repeated the 300-frame GLES test, ten HWUI image checks and both AudioTrack formats; a fresh independent microphone recording confirmed both speaker tones. |
+| Boot selection | Source graphics/audio files are installed on SD alongside the original source-built software-rendering modules. Standard Android property imports select Mesa when the kernel supplies `androidboot.dp100.graphics=mesa`; absent that flag, a tested normal boot retains SwiftShader. After the timed USB RAM test, the resource-only update passed full readback and byte comparison, and the Mesa rendering/audio profile cold-booted using the initial fbdev bridge. The cold boot repeated the 300-frame GLES test, ten HWUI image checks and both AudioTrack formats; a fresh independent microphone recording confirmed both speaker tones. |
 | Enforcement | Source Android tests retain authenticated ADB (`ro.adb.secure=1`) and enforcing SELinux. No permissive-mode GPU workaround was used. |
 
 ### Graphics integration and limits
@@ -307,11 +308,36 @@ the concurrent-process and Android-app tests above. These checks are narrower
 than GLES conformance or long-duration application testing.
 
 Android's combined `libGLES_<variant>.so` provider interface was needed for normal
-EGL/GLES dispatch. Source AOSP minigbm provides linear Rockchip buffers; a local
-framebuffer bridge presents them through fbdev. Presentation currently includes
-a **CPU color conversion/copy**, measured at about **190 ms per frame** in this
-configuration. GPU rendering/composition is established, but zero-copy scanout
-and smooth high-frame-rate UI are still open work.
+EGL/GLES dispatch. Source AOSP minigbm provides linear Rockchip buffers. The
+initial framebuffer bridge used a CPU color conversion/copy, measured at about
+190 ms per frame. A later source
+[DRM hardware composer](https://android.googlesource.com/platform/external/drm_hwcomposer/+/e6aedbde1d66fb03c078726fcb8eda55983bdb75/)
+port removes that presentation copy: SurfaceFlinger composes on the GPU and KMS
+scans out the shared buffer on the primary display plane. Per-layer overlay
+optimization is disabled in this first profile.
+
+The existing kernel already provides atomic modesetting, PRIME buffer sharing
+and the required linear RGBA format, but lacks `IN_FENCE_FD`/`OUT_FENCE_PTR`.
+The local composer waits for rendering before a blocking atomic commit. It uses
+DRM events for the permanently attached DSI panel and omits the global hotplug
+socket that the stock composer domain cannot create. libdrm is linked statically;
+the minigbm importer accepts only the tested single-plane linear buffers. This
+work did not change the kernel, internal firmware or SELinux policy rules.
+
+Two temporary trials passed 300 color readbacks at 23.3 and 22.7 fps. Their
+on-frame rollback guards restored all eleven original hardware-library hashes.
+The persistent SD profile then passed a normal reboot and repeated 300 checks
+at 22.7 fps, ten HWUI image checks and 44.1 kHz mono AudioTrack playback. The
+panel mode is about 46.6 Hz; the app benchmark is not a full-refresh or GLES
+conformance result. Its readbacks also mean this does not claim that every
+operation in the test avoids CPU access: the eliminated copy is the full-screen
+presentation copy.
+
+Composer startup statistics reported 28 failed validation tests and 27 failed
+presentations. This version counts an empty-layer no-op as a failed presentation
+before returning success, so the startup figures need further classification.
+The following 681 observed frames added no failed validation/commit counters.
+Long-duration UI, suspend/resume and full conformance testing remain open.
 
 DRM discovery needed read-only device-directory metadata access and a dedicated
 SELinux label/read rule for the exact
@@ -332,8 +358,10 @@ the built-in AIC8800 driver remained in its deferred-start state, so Android
 could not create `wlan0`. A source vendor init action now starts the driver at
 boot. After a normal reboot, Android enabled Wi-Fi without a manual driver
 command and returned eight scan rows, with Mesa and enforcing SELinux retained.
-Association and bidirectional 16 MiB LAN transfers were proved on an earlier
-USB-backed-storage variant and have not been repeated on this final profile.
+The owner subsequently connected Wi-Fi, and the final DRM profile reconnected
+automatically after reboot. Bidirectional 16 MiB LAN transfers were proved on an
+earlier USB-backed-storage variant and have not been repeated on this final
+profile.
 The temporary on-frame LAN firewall guard was removed at the owner's request;
 router configuration was not changed.
 
@@ -356,6 +384,16 @@ authenticated ADB and enforcing SELinux. The previous known-good software
 resource image and bounded readback/rollback tooling remain available.
 Restoring that previous resource after this update has not been physically
 retested; its guarded rollback path has host tests.
+
+The subsequent DRM composer installation changed only three SD vendor files:
+a new composer library, its file-context mapping and the Mesa profile property
+selecting it. It passed readback checks and a normal reboot; a cold power-cycle
+of this last update has not yet been repeated. The previous Mesa/fbdev property
+file is retained on both hosts and on the frame, with a restore-and-reboot tool.
+The permanent restore script was exercised: after restoring that property
+file, a normal reboot returned to Mesa rendering with the fbdev presentation
+bridge and enforcing SELinux. The DRM profile was then selected again and passed a second normal reboot,
+including the GLES/HWUI, audio and Wi-Fi checks.
 
 Removable SD uses `ff370000.dwmmc`; SDIO Wi-Fi uses `ff380000.dwmmc`.
 **UART2M0 shares removable-SD signal pins. Both UART signal wires were disconnected
