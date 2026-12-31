@@ -283,7 +283,7 @@ there is no general-purpose upgrade image or installation recipe in this PR.
 | GPU rendering | Source-built Mesa/Panfork reports `Mali-G31 (Panfork)`, OpenGL ES 3.1. A normal Android GLSurfaceView app, using its default 16-bit depth configuration, passed 300 alternating-color frames with center/corner pixel readbacks. Two concurrent native GPU processes also passed 300 frames each. |
 | Android canvas | A public `HardwareRenderer`/`RenderNode` test passed ten image readbacks; graphics diagnostics reported `Pipeline=Skia (OpenGL)`. A subsequent full boot with `ro.hardware.egl=mesa` also rendered ordinary Settings with that pipeline, and a camera check showed Settings on the panel. |
 | Speaker | An output-only source TinyALSA HAL played normal Android AudioTrack tests at 48 kHz stereo and 44.1 kHz mono. Playback heads reached 16,800 and 15,435 frames respectively. An independent microphone recording detected both expected original 1 kHz diagnostic tones, including the resampled mono test. Test volume was restored after each run; frame microphone capture remains disabled. |
-| Boot selection | Source graphics/audio files are installed on SD alongside the original source-built software-rendering modules. Standard Android property imports select Mesa when the kernel supplies `androidboot.dp100.graphics=mesa`; absent that flag, a tested normal boot retains SwiftShader. The complete Mesa profile has booted through a timed USB RAM load. Its cold-boot resource update remains pending. |
+| Boot selection | Source graphics/audio files are installed on SD alongside the original source-built software-rendering modules. Standard Android property imports select Mesa when the kernel supplies `androidboot.dp100.graphics=mesa`; absent that flag, a tested normal boot retains SwiftShader. After the timed USB RAM test, the resource-only update passed full readback and byte comparison, and the complete Mesa profile cold-booted. The cold boot repeated the 300-frame GLES test, ten HWUI image checks and both AudioTrack formats; a fresh independent microphone recording confirmed both speaker tones. |
 | Enforcement | Source Android tests retain authenticated ADB (`ro.adb.secure=1`) and enforcing SELinux. No permissive-mode GPU workaround was used. |
 
 ### Graphics integration and limits
@@ -343,9 +343,14 @@ route, not full-device brick recovery or recovery-OS boot.
 The source `kernel`, `boot` and `resource` installation passed complete readback
 checks and subsequently cold-booted. U-Boot and trust were retained. Original
 Android 8 is available through restoration of its saved components; it is no
-longer the automatic reboot fallback. A separate GPU/audio resource candidate
-has been prepared with its previous known-good resource image and bounded
-readback/rollback tooling, but has not yet been written or cold-booted.
+longer the automatic reboot fallback. The later GPU/audio update wrote only
+the 16 MiB `resource` partition, followed by complete readback/hash/byte comparisons. Fresh hashes of U-Boot, trust,
+recovery, kernel and boot were unchanged. The owner then removed both UART
+signal wires, inserted SD and power-cycled; Android completed boot with Mesa,
+authenticated ADB and enforcing SELinux. The previous known-good software
+resource image and bounded readback/rollback tooling remain available.
+Restoring that previous resource after this update has not been physically
+retested; its guarded rollback path has host tests.
 
 Removable SD uses `ff370000.dwmmc`; SDIO Wi-Fi uses `ff380000.dwmmc`.
 **UART2M0 shares removable-SD signal pins. Both UART signal wires were disconnected
