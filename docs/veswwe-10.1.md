@@ -327,10 +327,15 @@ The source system can use local SD without a host-served root filesystem. The
 owner's player opened there, and a real Mac uploader test over USB forwarding
 passed pinned TLS, upload/list/removal of synthetic photos, and rejection of an
 unauthenticated request. Cloud-photo/calendar integration is separate work.
-Wi-Fi scan discovery worked on the SD variant; association and bidirectional
-16 MiB LAN transfers were proved on an earlier USB-backed-storage variant and
-have not been repeated on this final graphics profile. The router WAN block was
-retained.
+The final SD graphics profile initially lacked Wi-Fi driver initialization:
+the built-in AIC8800 driver remained in its deferred-start state, so Android
+could not create `wlan0`. A source vendor init action now starts the driver at
+boot. After a normal reboot, Android enabled Wi-Fi without a manual driver
+command and returned eight scan rows, with Mesa and enforcing SELinux retained.
+Association and bidirectional 16 MiB LAN transfers were proved on an earlier
+USB-backed-storage variant and have not been repeated on this final profile.
+The temporary on-frame LAN firewall guard was removed at the owner's request;
+router configuration was not changed.
 
 Independent Mac and Linux backups contain the original 3,347,578,880-byte logical
 firmware prefix, SHA-256
