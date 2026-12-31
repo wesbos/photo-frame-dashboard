@@ -6,14 +6,14 @@
 Investigation started 2026-10-12. This is a record of one owner's unit, not a
 flashing guide. Hardware identity is established through stock USB ADB.
 
-End result: owner-controlled launcher and Firefox, a working floating Home
+Original stock-firmware setup (October 12): owner-controlled launcher and Firefox, a working floating Home
 button, and Frameo plus the two vendor updaters disabled. Normal reboots were
 verified. A Mac-served webpage rendered with JavaScript through USB while the
 frame's internet access remained blocked. No firmware flash or system APK edit
 was needed. Account-connected dashboards and standalone kiosk startup have not
 been configured.
 
-## Confirmed observations
+## Confirmed stock-firmware observations
 
 - Owner describes the frame as a VESWWE 10.1-inch Wi-Fi digital photo frame.
 - Owner's About-screen photo confirms hardware brand/model `VESWWE DP100` and
@@ -270,7 +270,103 @@ Undo: tap **Hide Home button** in Frame Home, or
 `adb -d uninstall com.photoframe.homebutton`. The original zero-height framework
 resources and all system APKs remain unchanged.
 
-## Android 11 and SD research: current results (2026-10-21)
+## Source-built Android 11: December 31 results
+
+These later tests use owner-built Android 11 and Linux, rather than the October
+community-image experiment below. They describe this unit's bring-up results;
+there is no general-purpose upgrade image or installation recipe in this PR.
+
+| Area | Verified result |
+| --- | --- |
+| Normal boot | Source Android 11 / API 30 cold-boots with system, vendor and userdata on microSD. Original internal U-Boot loads the installed source `kernel`, `boot` and `resource` components. This still depends on the internal boot chain; it is not SD-first boot with untouched factory firmware. |
+| Display and touch | The owner confirmed Settings, calibrated taps and scrolling on the physical panel. The source multitouch driver retains this unit's exact original touchscreen-controller firmware/config, with owner approval and recorded hashes. |
+| GPU rendering | Source-built Mesa/Panfork reports `Mali-G31 (Panfork)`, OpenGL ES 3.1. A normal Android GLSurfaceView app, using its default 16-bit depth configuration, passed 300 alternating-color frames with center/corner pixel readbacks. Two concurrent native GPU processes also passed 300 frames each. |
+| Android canvas | A public `HardwareRenderer`/`RenderNode` test passed ten image readbacks; graphics diagnostics reported `Pipeline=Skia (OpenGL)`. A subsequent full boot with `ro.hardware.egl=mesa` also rendered ordinary Settings with that pipeline, and a camera check showed Settings on the panel. |
+| Speaker | An output-only source TinyALSA HAL played normal Android AudioTrack tests at 48 kHz stereo and 44.1 kHz mono. Playback heads reached 16,800 and 15,435 frames respectively. An independent microphone recording detected both expected original 1 kHz diagnostic tones, including the resampled mono test. Test volume was restored after each run; frame microphone capture remains disabled. |
+| Boot selection | Source graphics/audio files are installed on SD alongside the original source-built software-rendering modules. Standard Android property imports select Mesa when the kernel supplies `androidboot.dp100.graphics=mesa`; absent that flag, a tested normal boot retains SwiftShader. The complete Mesa profile has booted through a timed USB RAM load. Its cold-boot resource update remains pending. |
+| Enforcement | Source Android tests retain authenticated ADB (`ro.adb.secure=1`) and enforcing SELinux. No permissive-mode GPU workaround was used. |
+
+### Graphics integration and limits
+
+The tested kernel is `4.4.194-dp100-src-wifi5`, built from the public
+[Rockchip 4.4 tree](https://github.com/rockchip-linux/kernel/tree/9ead5f3cbd6e0abd0ac70002205993c953c227ea).
+Its ARM kbase GPU interface differs from upstream Panfrost DRM. GPU userspace was
+built from [Mesa/Panfork's Android Bifrost fork](https://github.com/Mateus2022/mesa-Panfork-android/tree/e07c802a0cdc29682b7f2fb971bab257ee06b234)
+with local compatibility changes. No opaque factory GPU userspace library was
+loaded in these tests.
+
+The local changes include a bounded ARM32 executable allocation, reservation of
+atom zero, completion-watermark handling, Bifrost tiler-state corrections, and an
+Android fallback for a `kcmp` call forbidden by app seccomp. Most importantly,
+the older job-manager submission path needed to honor the existing batch
+`needs_sync` setting before cleanup could recycle GPU descriptors/pools. Before
+that change, broader readbacks returned stale pixels and disabling the buffer
+cache exposed GPU translation faults. After it, 300-frame tests passed with
+normal settings, CPU caching disabled, and buffer caching disabled, as well as
+the concurrent-process and Android-app tests above. These checks are narrower
+than GLES conformance or long-duration application testing.
+
+Android's combined `libGLES_<variant>.so` provider interface was needed for normal
+EGL/GLES dispatch. Source AOSP minigbm provides linear Rockchip buffers; a local
+framebuffer bridge presents them through fbdev. Presentation currently includes
+a **CPU color conversion/copy**, measured at about **190 ms per frame** in this
+configuration. GPU rendering/composition is established, but zero-copy scanout
+and smooth high-frame-rate UI are still open work.
+
+DRM discovery needed read-only device-directory metadata access and a dedicated
+SELinux label/read rule for the exact
+`/sys/devices/platform/display-subsystem/uevent` file. Source host compilation
+passed neverallow checks; the frame's normal boot compiler produced the same
+policy binary. Standard GPU character-device labels and permissions then allowed
+the ordinary app tests. RAM trials automatically restored the original graphics
+and audio libraries, with complete hash comparisons after each trial.
+
+### Storage, recovery and hardware constraints
+
+The source system can use local SD without a host-served root filesystem. The
+owner's player opened there, and a real Mac uploader test over USB forwarding
+passed pinned TLS, upload/list/removal of synthetic photos, and rejection of an
+unauthenticated request. Cloud-photo/calendar integration is separate work.
+Wi-Fi scan discovery worked on the SD variant; association and bidirectional
+16 MiB LAN transfers were proved on an earlier USB-backed-storage variant and
+have not been repeated on this final graphics profile. The router WAN block was
+retained.
+
+Independent Mac and Linux backups contain the original 3,347,578,880-byte logical
+firmware prefix, SHA-256
+`26d6e9806bc4e4fe35792bc599237ff4164ff9dc3cca35338bcbbcb28060020a`.
+It excludes userdata and physical NAND/OOB. Original U-Boot `rknand` restored the
+complete 64 MiB recovery partition after a one-byte change in unused trailing
+padding; full readback matched the backup. This proves that component restore
+route, not full-device brick recovery or recovery-OS boot.
+
+The source `kernel`, `boot` and `resource` installation passed complete readback
+checks and subsequently cold-booted. U-Boot and trust were retained. Original
+Android 8 is available through restoration of its saved components; it is no
+longer the automatic reboot fallback. A separate GPU/audio resource candidate
+has been prepared with its previous known-good resource image and bounded
+readback/rollback tooling, but has not yet been written or cold-booted.
+
+Removable SD uses `ff370000.dwmmc`; SDIO Wi-Fi uses `ff380000.dwmmc`.
+**UART2M0 shares removable-SD signal pins. Both UART signal wires were disconnected
+for SD operation; SD was removed before UART bootloader work.** Resolve storage
+by controller and geometry, since removable GPT labels can replace global
+`by-name` aliases as described below.
+
+The main CPU OS and GPU stack now have pinned public-source provenance, with
+local modifications. This does not make every retained firmware component
+source-built: original DDR/early loader, U-Boot/trust, the approved touchscreen
+payload, and opaque Wi-Fi MCU firmware remain separate trust boundaries.
+Android's reported patch level is 2021-10-01 and Linux 4.4 is old; this development
+port and its public development signing keys do not establish current security
+maintenance or a production verified-boot chain. Firmware backups, pairing
+material, private captures and network credentials are excluded from this PR.
+
+## Earlier Android 11 and SD compatibility tests (2026-10-21)
+
+The following community-image tests and limits are historical. The December
+source-built port above supersedes their current-status conclusions.
+
 
 Follow-up on the same `DP100_S101_20250705` unit, using an Apple silicon Mac
 running macOS. This is a one-unit research report, not a portable SD image or
@@ -493,7 +589,7 @@ device and verify its controller, geometry and intended partition before every
 read or write. A failed comparison is a reason to stop and investigate, not to
 overwrite whatever the alias currently names.
 
-### Newer Android remains a porting task
+### October platform-compatibility constraints
 
 The stock build has an ARM64 4.4.138 kernel but 32-bit userspace and Binder,
 blank `ro.vndk.version`, and a vendor matrix declaring VNDK `0.0.0`. The Treble
