@@ -384,16 +384,31 @@ only rotation 0 contained the measured sensor-to-panel affine mapping;
 rotations 1–3 used identity. Source inspection confirms the affine mapping is
 applied before display rotation. Through Android's existing calibration API,
 the same measured mapping was copied to rotations 1–3, leaving rotation 0
-unchanged. The owner confirmed accurate landscape button taps afterward. The
-original state was backed up, and API readbacks and the saved state were
-checked; post-reboot persistence and physical checks of rotations 2/3 are
-pending. This correction required no kernel or system-image change.
+unchanged. The owner subsequently confirmed correct touch in all four display
+orientations, including after another boot. The original state was backed up;
+API readbacks and the saved state were checked. This correction required no
+kernel or system-image change.
 
 An owner board photo shows separate wired `SPKL` and `SPKR` connections and an
 unpopulated `MIC` connection footprint. The codec's advertised capture endpoint
 and factory mic routing do not establish that a microphone is fitted. The
 installed source HAL's `in_read` returns zero-filled buffers; no working frame
 microphone capture has been demonstrated.
+
+Brightness was a separate Android integration gap: direct writes changed the
+backlight, but Android settings did not, and no lights HIDL service/module was
+installed. A small source backlight HAL plus AOSP's light 2.0 bridge/service
+connected Android to the existing kernel backlight. With SELinux enforcing,
+settings values 180 → 10 → 180 produced matching hardware readbacks; an
+independent camera recording visibly confirmed dimming and brightening. This
+used the normal Android settings service rather than direct backlight writes;
+it does not establish a physical slider-touch test or calibrated luminance.
+Policy uses the existing `sysfs_leds` type for this backlight only, and ueventd
+grants the service access to its brightness attribute. The kernel and internal
+boot components were unchanged. Restoring the previous vendor configuration
+and rebooting verified every previous hash and the absence of the additions;
+reinstallation and another normal reboot repeated the brightness readbacks.
+The original selected brightness was restored afterward.
 
 Two control paths were investigated in a timed RAM kernel/DT test:
 
@@ -404,8 +419,11 @@ Two control paths were investigated in a timed RAM kernel/DT test:
   HAL plus AOSP's HIDL 1.0 service exposed it to Android under enforcing policy.
   A normal app received 100 acceleration samples in approximately five seconds;
   Android's orientation listener also subscribed after enabling auto-rotation.
-  Stationary magnitude was about 10.8 m/s². Physical axis/orientation and
-  calibration checks are still pending; no calibration/NVM writes were made.
+  Stationary magnitude was about 10.8 m/s². Physical testing exposed a mounting
+  matrix error: layout 1 was 90 degrees off, and layout 2 corrected the axis
+  but was 180 degrees out. With layout 4, the owner confirmed correct tilt
+  orientation. This is a physical orientation check, not precision sensor
+  calibration; no calibration/NVM writes were made.
 - Enabling the factory RK8xx `pwrkey` child registered an input device
   advertising `KEY_POWER`. A physical rear-button press has not yet been
   correlated with this input; registration alone does not establish that the
