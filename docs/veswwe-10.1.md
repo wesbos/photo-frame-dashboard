@@ -270,7 +270,7 @@ Undo: tap **Hide Home button** in Frame Home, or
 `adb -d uninstall com.photoframe.homebutton`. The original zero-height framework
 resources and all system APKs remain unchanged.
 
-## Source-built Android 11: December 31 results
+## Source-built Android 11: December 31–January 1 results
 
 These later tests use owner-built Android 11 and Linux, rather than the October
 community-image experiment below. They describe this unit's bring-up results;
@@ -346,6 +346,55 @@ passed neverallow checks; the frame's normal boot compiler produced the same
 policy binary. Standard GPU character-device labels and permissions then allowed
 the ordinary app tests. RAM trials automatically restored the original graphics
 and audio libraries, with complete hash comparisons after each trial.
+
+### Boot appearance and controls: January 1 follow-up
+
+A source-built Android boot animation now draws the official Android head and
+an indeterminate moving bar. A normal, untimed reboot completed with this
+animation, and the animation service exited normally. Captures during a
+separate timed RAM boot confirmed changes confined to the moving bar. The logo
+uses Google's [Android robot artwork](https://developer.android.com/distribute/marketing-tools/brand-guidelines)
+with attribution; it is not a percentage estimate of boot completion.
+
+This test leaves the source system image unchanged. Its ext4 shared-blocks
+feature prevents a normal read-write remount. A read-only vendor copy of the
+source-built animation library is bound over the existing system library by
+init; the added policy passed the complete neverallow checks, with SELinux
+remaining enforcing. Removing the init action and restoring the saved SD
+configuration exposed the exact original library hash. The previous
+configuration also passed a normal reboot. The early internal bootloader's
+Frameo logo remains unchanged; a replacement resource image is staged but has
+not been written or cold-boot tested.
+
+An optional owner-built welcome app plays one short original sound after the
+normal boot broadcast. It has no network or storage permission, respects system
+sound volume/mute, and exposes a disable switch. Normal boot delivery and the
+full 72,000-frame AudioTrack playback completed. This is application-level
+playback evidence; the independent physical-speaker tests above used separate
+diagnostic tones.
+
+Two control paths were investigated in a timed RAM kernel/DT test:
+
+- The factory DT contains `gs_sc7a30` at I2C1 address `0x18`, disabled in the
+  earlier source port. A read-only WHO_AM_I query returned `0x11`. A minimal
+  source SC7A30 driver, using the existing Rockchip sensor framework and only
+  volatile control-register writes, initialized it. A source legacy sensors
+  HAL plus AOSP's HIDL 1.0 service exposed it to Android under enforcing policy.
+  A normal app received 100 acceleration samples in approximately five seconds;
+  Android's orientation listener also subscribed after enabling auto-rotation.
+  Stationary magnitude was about 10.8 m/s². Physical axis/orientation and
+  calibration checks are still pending; no calibration/NVM writes were made.
+- Enabling the factory RK8xx `pwrkey` child registered an input device
+  advertising `KEY_POWER`. A physical rear-button press has not yet been
+  correlated with this input; registration alone does not establish that the
+  owner's button now works.
+
+These controls are **RAM-test results**. Their kernel/DT changes are not yet in
+this unit's normal internal boot components. The final sensor-service revision
+also passed the ordinary GLES/HWUI, resampled AudioTrack and Wi-Fi checks in that
+RAM boot. It does not establish persistent rotation/button support or a general
+upgrade package. Applying the staged internal components still requires the
+SD/UART physical handoff below.
 
 ### Storage, recovery and hardware constraints
 
