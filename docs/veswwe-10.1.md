@@ -283,7 +283,7 @@ there is no general-purpose upgrade image or installation recipe in this PR.
 | GPU rendering | Source-built Mesa/Panfork reports `Mali-G31 (Panfork)`, OpenGL ES 3.1. A normal Android GLSurfaceView app, using its default 16-bit depth configuration, passed 300 alternating-color frames with center/corner pixel readbacks. Two concurrent native GPU processes also passed 300 frames each. |
 | Android canvas | A public `HardwareRenderer`/`RenderNode` test passed ten image readbacks; graphics diagnostics reported `Pipeline=Skia (OpenGL)`. A subsequent full boot with `ro.hardware.egl=mesa` also rendered ordinary Settings with that pipeline, and a camera check showed Settings on the panel. |
 | Presentation | The source DRM composer now imports minigbm DMA-BUFs for direct KMS scanout of the GPU-composed image. After a normal reboot, its descriptors included DRM card/render nodes and DMA-BUFs, with no fbdev descriptor or temporary mount. A 300-frame pixel-checking app measured 22.7 fps, compared with about 6 fps through the earlier CPU-copy path. After the switch, the owner reported that the physical display was a lot more responsive; a detailed touch-grid retest was not performed. |
-| Speaker | An output-only source TinyALSA HAL played normal Android AudioTrack tests at 48 kHz stereo and 44.1 kHz mono. Playback heads reached 16,800 and 15,435 frames respectively. An independent microphone recording detected both expected original 1 kHz diagnostic tones, including the resampled mono test. Test volume was restored after each run; frame microphone capture remains disabled. |
+| Speaker | An output-only source TinyALSA HAL played normal Android AudioTrack tests at 48 kHz stereo and 44.1 kHz mono. Playback heads reached 16,800 and 15,435 frames respectively. An independent microphone recording detected both expected original 1 kHz diagnostic tones, including the resampled mono test. The owner later isolated the two labelled speaker connections: with SPKL disconnected, left-only playback was silent and right-only audible; the opposite connection test also passed. This confirms independent stereo through the same HAL. Test volume was restored after the checks; the HAL input path supplies silence. |
 | Boot selection | Source graphics/audio files are installed on SD alongside the original source-built software-rendering modules. Standard Android property imports select Mesa when the kernel supplies `androidboot.dp100.graphics=mesa`; absent that flag, a tested normal boot retains SwiftShader. After the timed USB RAM test, the resource-only update passed full readback and byte comparison, and the Mesa rendering/audio profile cold-booted using the initial fbdev bridge. The cold boot repeated the 300-frame GLES test, ten HWUI image checks and both AudioTrack formats; a fresh independent microphone recording confirmed both speaker tones. |
 | Enforcement | Source Android tests retain authenticated ADB (`ro.adb.secure=1`) and enforcing SELinux. No permissive-mode GPU workaround was used. |
 
@@ -356,6 +356,12 @@ separate timed RAM boot confirmed changes confined to the moving bar. The logo
 uses Google's [Android robot artwork](https://developer.android.com/distribute/marketing-tools/brand-guidelines)
 with attribution; it is not a percentage estimate of boot completion.
 
+The panel's native mode is 800×1280. A later source animation-layer rotation
+provided the owner's landscape layout; the owner confirmed it in a preview and
+in a photo after a normal reboot. A cold power-cycle of that landscape revision
+has not yet been repeated. The earlier unrotated version completed an
+owner-performed cold power-cycle.
+
 This test leaves the source system image unchanged. Its ext4 shared-blocks
 feature prevents a normal read-write remount. A read-only vendor copy of the
 source-built animation library is bound over the existing system library by
@@ -372,6 +378,22 @@ sound volume/mute, and exposes a disable switch. Normal boot delivery and the
 full 72,000-frame AudioTrack playback completed. This is application-level
 playback evidence; the independent physical-speaker tests above used separate
 diagnostic tones.
+
+A separate landscape-touch issue was traced to Android's saved calibration:
+only rotation 0 contained the measured sensor-to-panel affine mapping;
+rotations 1–3 used identity. Source inspection confirms the affine mapping is
+applied before display rotation. Through Android's existing calibration API,
+the same measured mapping was copied to rotations 1–3, leaving rotation 0
+unchanged. The owner confirmed accurate landscape button taps afterward. The
+original state was backed up, and API readbacks and the saved state were
+checked; post-reboot persistence and physical checks of rotations 2/3 are
+pending. This correction required no kernel or system-image change.
+
+An owner board photo shows separate wired `SPKL` and `SPKR` connections and an
+unpopulated `MIC` connection footprint. The codec's advertised capture endpoint
+and factory mic routing do not establish that a microphone is fitted. The
+installed source HAL's `in_read` returns zero-filled buffers; no working frame
+microphone capture has been demonstrated.
 
 Two control paths were investigated in a timed RAM kernel/DT test:
 
