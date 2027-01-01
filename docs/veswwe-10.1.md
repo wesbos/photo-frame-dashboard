@@ -358,9 +358,9 @@ with attribution; it is not a percentage estimate of boot completion.
 
 The panel's native mode is 800×1280. A later source animation-layer rotation
 provided the owner's landscape layout; the owner confirmed it in a preview and
-in a photo after a normal reboot. A cold power-cycle of that landscape revision
-has not yet been repeated. The earlier unrotated version completed an
-owner-performed cold power-cycle.
+in a photo after a normal reboot. A later owner-performed cold power-cycle
+completed with the landscape revision as part of the permanent controls test
+below. The earlier unrotated version also completed an owner cold power-cycle.
 
 This test leaves the source system image unchanged. Its ext4 shared-blocks
 feature prevents a normal read-write remount. A read-only vendor copy of the
@@ -368,9 +368,10 @@ source-built animation library is bound over the existing system library by
 init; the added policy passed the complete neverallow checks, with SELinux
 remaining enforcing. Removing the init action and restoring the saved SD
 configuration exposed the exact original library hash. The previous
-configuration also passed a normal reboot. The early internal bootloader's
-Frameo logo remains unchanged; a replacement resource image is staged but has
-not been written or cold-boot tested.
+configuration also passed a normal reboot. A later resource-partition update
+replaced the initial Frameo bitmap with the attributed Android head, rotated
+for landscape. The owner observed the new initial splash during the cold boot
+below. This changes the resource artwork; the bootloader itself is unchanged.
 
 An optional owner-built welcome app plays one short original sound after the
 normal boot broadcast. It has no network or storage permission, respects system
@@ -429,12 +430,23 @@ Two control paths were investigated in a timed RAM kernel/DT test:
   correlated with this input; registration alone does not establish that the
   owner's button now works.
 
-These controls are **RAM-test results**. Their kernel/DT changes are not yet in
-this unit's normal internal boot components. The final sensor-service revision
-also passed the ordinary GLES/HWUI, resampled AudioTrack and Wi-Fi checks in that
-RAM boot. It does not establish persistent rotation/button support or a general
-upgrade package. Applying the staged internal components still requires the
-SD/UART physical handoff below.
+The tested source kernel and layout-4 resource were subsequently installed in
+this unit's normal internal kernel/resource partitions. Each write passed a
+complete SHA-256 readback and byte comparison, with a verified pre-write RAM
+backup. A final audit confirmed the coherent pair and unchanged boot ramdisk,
+U-Boot, trust and complete recovery image. No partition-table, environment or
+userdata writes were made.
+
+The owner then removed UART signal connections, inserted the prepared SD and
+cold-started the frame. Android 11 booted without a host RAM-boot command. The
+ordinary app again received 100 accelerometer samples; 300 GLES pixel checks,
+ten HWUI image checks, 44.1 kHz mono AudioTrack playback, connected Wi-Fi and
+Android brightness readbacks all passed under enforcing SELinux. The owner
+confirmed that rotation, taps and scrolling work after this permanent cold
+boot. The earlier RAM run had also passed the ordinary graphics/audio/Wi-Fi
+checks. Rear-button correlation, precision sensor calibration and general
+upgrade-package validation remain outstanding; these results cover this unit.
+The source OS still requires its prepared SD card.
 
 ### Storage, recovery and hardware constraints
 
