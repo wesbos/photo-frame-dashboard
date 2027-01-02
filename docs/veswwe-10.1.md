@@ -448,6 +448,73 @@ checks. Rear-button correlation, precision sensor calibration and general
 upgrade-package validation remain outstanding; these results cover this unit.
 The source OS still requires its prepared SD card.
 
+### Bluetooth: BLE-only bring-up, January 1–2
+
+Bluetooth hardware is present on this unit. The AIC SDIO IDs identify a family
+that includes DC/DW/DL variants; they do not establish the exact chip suffix.
+With UART1 enabled at 1.5 Mbaud with RTS/CTS, standard HCI queries returned a
+controller identity and reported both **LE Supported** and **BR/EDR Not
+Supported**. LE buffer-size queries succeeded; Classic buffer and extended
+feature queries returned an error. This establishes a BLE-only controller with
+the tested firmware, not support for Classic Bluetooth or Bluetooth audio.
+
+A native passive scan received advertisements from 15 distinct devices. A
+source vendor HAL, the AOSP Bluetooth 1.0 service/bridge and a source host-stack
+adaptation subsequently delivered BLE scan results through an ordinary Android
+app: 26 distinct advertisers in one run and 29 with the final UART-only device
+tree. A final repeat received results from 24 advertisers and also passed the
+existing GLES/HWUI, sensor, app-audio, connected-Wi-Fi and brightness checks.
+The latter configuration enables UART1 and its RTS/CTS pinmux while leaving the unused
+factory Bluetooth GPIO node disabled. UART1 is separate from the UART2 pins
+that conflict with SD access. The HAL relies on the existing SDIO BSP's
+controller initialization; it does not download additional firmware or toggle
+the shared Wi-Fi/Bluetooth power GPIOs.
+
+The Android 11 host originally assumed Classic buffers during startup and
+failed against this controller. The adaptation queries the controller's actual
+transport features before choosing BLE-only initialization. The original
+BR/EDR initialization remains unchanged, and BLE encryption capability remains
+required. The replacement source library is bound read-only from SD vendor
+storage; the original system image remains unchanged. A locally generated,
+persistent per-frame controller address is configured through the standard
+Android property rather than programmed into controller nonvolatile storage.
+These are functional bring-up results, not Bluetooth qualification or a pairing
+security audit. Nearby device addresses and names are excluded from this report.
+
+The earlier Settings crash had a separate cause: the previously connected
+devices updater dereferenced a null Bluetooth adapter when no implementation
+was available. A one-condition null guard, built from Settings source and
+installed as an update with the matching platform signature, passed three
+open/close cycles on the normal build with no Bluetooth feature. With an active
+BLE adapter, the same page also passed three cycles without restarting the
+Settings process. No signature bypass was used.
+
+The initial UART-enabled tests used USB-loaded RAM images with a timed return
+to the installed controls build. The SD software changes were removed, the
+underlying original host library and previous configuration hashes were
+verified, and normal boot was tested again.
+
+On January 2, the resource-only device-tree update was installed in this unit's
+normal internal resource partition. Its complete SHA-256 readback and byte
+comparison passed, with a verified pre-write RAM rollback copy. A final audit
+confirmed unchanged U-Boot, trust, full recovery, kernel and boot ramdisk. After
+the owner disconnected UART signal wires and inserted SD, a physical cold start
+reached source Android 11 with UART1 present, without a host RAM-boot command.
+The matching SD software was then reinstalled. After a normal reboot, the BLE
+app received results from 22 advertisers. The previously connected devices
+page and the Pair new device scanning page each passed three cycles with a
+stable Settings process and no crash. No peer was selected or paired.
+The owner then found a separate crash when opening Connection preferences.
+Its stack identified the printing controller calling a null PrintManager on
+this build without a print service. Null handling and availability checks were
+added to Settings; no print service was installed. The matching-signature APK
+update passed three cycles each of Connection preferences, Connected devices,
+Previously connected devices and Pair new device with a stable Settings process.
+
+Complete Bluetooth cold-start validation is still pending. Connections, pairing, GATT service exchange and
+reconnection have not been verified; Classic audio is not supported by the
+tested controller firmware.
+
 ### Storage, recovery and hardware constraints
 
 The source system can use local SD without a host-served root filesystem. The
