@@ -507,13 +507,86 @@ stable Settings process and no crash. No peer was selected or paired.
 The owner then found a separate crash when opening Connection preferences.
 Its stack identified the printing controller calling a null PrintManager on
 this build without a print service. Null handling and availability checks were
-added to Settings; no print service was installed. The matching-signature APK
+added to Settings before a print service was enabled. The matching-signature APK
 update passed three cycles each of Connection preferences, Connected devices,
 Previously connected devices and Pair new device with a stable Settings process.
 
-Complete Bluetooth cold-start validation is still pending. Connections, pairing, GATT service exchange and
-reconnection have not been verified; Classic audio is not supported by the
-tested controller firmware.
+An overnight automatic-enable test exposed a second controller issue: scan
+parameter/enable commands returned HCI status `0x0c` while a preceding scan-disable
+command was still pending. The controller advertised five command credits. A
+source host change limits outstanding commands to one only for its exact
+reported version tuple; advertised zero credits remain zero and other controller
+identities keep the original behavior. A scan-format-only workaround was tried
+and removed; the final build retains the original extended-scanning path.
+With command serialization, two three-scan runs received 24/21/22 and 23/24/19
+advertisers respectively. Captures showed at most one outstanding scan command
+and no scan-control errors. Automatic enable and scanning also passed following
+warm RAM-probe and normal-boot returns. These observations establish functional
+compatibility of this controller/firmware, not a general explanation for every
+Bluetooth failure on AIC variants.
+
+Physical cold-start validation of the final serialized-command software is still
+pending. Connections, pairing, GATT service exchange and reconnection have not
+been verified; Classic audio is not supported by the tested controller firmware.
+
+### LAN printing, January 2
+
+The source image already contained AOSP's built-in print service and spooler,
+but lacked the `android.software.print` feature declaration. Adding the standard
+feature XML in SD vendor storage and rebooting started Android PrintManager.
+The Default Print Service was enabled and discovered the owner's Epson printer
+on the LAN, both in the Android printer list and PrintManager's diagnostic state.
+No printer was selected and no print job was submitted: discovery is verified,
+printed output is not.
+
+The single-file feature addition was removed and a normal reboot confirmed that
+the feature and service were absent, with Settings still stable. Reinstallation
+and another normal reboot restored discovery. Connection preferences and Connected
+devices also remained stable with printing enabled. These changes do not replace
+the immutable system image or require an Epson cloud account.
+
+### Internal NAND assessment, January 2
+
+The installed source kernel still disables NAND storage. A separate RAM-only
+identification driver queried bank 0 without registering MTD, block devices or
+an FTL. Its command gate allowed only reset, identification, status and ONFI
+parameter reads; it contains no NAND array-page, program or erase path. Host
+checks exercised the exact register-access implementation and refusal paths.
+Both the identification run and the later extended-parameter run returned to
+the installed untimed Android build with NAND disabled, Wi-Fi connected and
+BLE automatic-enable scanning working.
+
+The chip returned ID `2c a4 08 32 a1 00 00 00`, ONFI manufacturer `SPECTEK`
+and model-family string `FxxB16A256G1KTBAFJ4`. Three base parameter copies had
+valid CRCs and identical contents: 16,384 data bytes plus 2,208 spare bytes per
+page, 2,304 pages per block, 1,008 blocks per LUN, one LUN and three bits per
+cell. The extended parameter page also passed its CRC and advertised 155
+correctable bits per 1,024-byte codeword. These are identification parameters,
+not a measurement of usable logical capacity or media health.
+
+A later fixed-address RAM probe read bank 0, row 0 twice by PIO, including all
+18,592 data/spare bytes; both reads produced the same CRC32. It had no dynamic
+page interface, FTL or program/erase commands and returned to the installed build.
+This was an uncorrected single-page access test, not a full-media backup or a
+validated restore.
+
+The generic v9 NAND driver in this kernel supports at most 70-bit correction
+per 1,024 bytes, so it does not meet that advertised extended-page requirement.
+This comparison does not establish how the original translation layer configured
+or used the chip. Its separate `CONFIG_RK_NAND` implementation includes C glue
+and rebuildable GPL-labelled ARM64 assembly; an offline build linked successfully.
+That full driver has not been enabled on the frame: initialization, garbage
+collection and writeback can change NAND even with a read-only filesystem mount.
+A raw NAND/OOB backup/restore and a compatible, recovery-preserving storage path
+remain prerequisites for migration. No internal system/vendor/userdata migration
+or NAND program/erase operation was performed during these overnight probes.
+
+A read-only capture of the current 512 MiB SD vendor partition was subsequently
+shrunk to 384 MiB on a regular host file, matching the existing internal vendor
+partition's size. The smaller copy passed `e2fsck`; all 202 paths matched for
+file contents, symlink targets, modes and ownership, and their extended attributes
+matched. This proves file-system fit only. The copy still has SD-specific mount
+configuration and has not been installed or booted from internal storage.
 
 ### Storage, recovery and hardware constraints
 
