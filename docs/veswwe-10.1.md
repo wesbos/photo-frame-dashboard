@@ -588,6 +588,35 @@ file contents, symlink targets, modes and ownership, and their extended attribut
 matched. This proves file-system fit only. The copy still has SD-specific mount
 configuration and has not been installed or booted from internal storage.
 
+### Offline comparison with the shipping NAND driver
+
+The owner's saved kernel retains recoverable function symbols. An offline
+comparison found that its complete 1,568-byte ZFTL chip table and 128-byte option
+table exactly match the source-linked driver. The measured NAND ID matches a
+six-byte table entry whose default ECC field is 70 bits per KiB.
+
+A bounded host model of identification, stopped before reading saved NAND
+metadata, selected the same entry, 70-bit ECC defaults, Micron B16A handling,
+Micron read-retry handler and enabled randomization in both implementations.
+Allocation, ID responses and interface transitions were substituted; this is
+not a live measurement of the saved media configuration. Separate host emulation
+produced identical BCH register writes for 70/60/40/16-bit modes and matching
+randomizer register writes in all 256 index/enable cases. The generic C driver
+uses the same BCH register encodings but leaves randomization disabled and does
+not implement the vendor's logical-sector translation layer.
+
+Consequently, the advertised ONFI 155-bit value alone does not establish a
+compatibility barrier: the shipping driver has an explicit 70-bit default path.
+It remains necessary to reproduce the existing media's mapping, metadata,
+randomization and retry behavior. Whole-driver equivalence and saved-mode
+compatibility have not been proved.
+
+The write risk is concrete: a recovery branch in shipping `flash_info_blk_init`
+calls `flash_info_flush`, which calls erase and page-program routines. No such
+initialization was executed on hardware in this comparison. The next limited
+probe should read corrected information pages without registering an FTL or
+exposing any program/erase path. The earlier component-recovery limits remain.
+
 ### Storage, recovery and hardware constraints
 
 The source system can use local SD without a host-served root filesystem. The
