@@ -6,14 +6,14 @@
 Investigation started 2026-10-12. This is a record of one owner's unit, not a
 flashing guide. Hardware identity is established through stock USB ADB.
 
-End result: owner-controlled launcher and Firefox, a working floating Home
+Original stock-firmware setup (October 12): owner-controlled launcher and Firefox, a working floating Home
 button, and Frameo plus the two vendor updaters disabled. Normal reboots were
 verified. A Mac-served webpage rendered with JavaScript through USB while the
 frame's internet access remained blocked. No firmware flash or system APK edit
 was needed. Account-connected dashboards and standalone kiosk startup have not
 been configured.
 
-## Confirmed observations
+## Confirmed stock-firmware observations
 
 - Owner describes the frame as a VESWWE 10.1-inch Wi-Fi digital photo frame.
 - Owner's About-screen photo confirms hardware brand/model `VESWWE DP100` and
@@ -270,7 +270,421 @@ Undo: tap **Hide Home button** in Frame Home, or
 `adb -d uninstall com.photoframe.homebutton`. The original zero-height framework
 resources and all system APKs remain unchanged.
 
-## Android 11 and SD research: current results (2026-10-21)
+## Source-built Android 11: December 31–January 1 results
+
+These later tests use owner-built Android 11 and Linux, rather than the October
+community-image experiment below. They describe this unit's bring-up results;
+there is no general-purpose upgrade image or installation recipe in this PR.
+
+| Area | Verified result |
+| --- | --- |
+| Normal boot | Source Android 11 / API 30 cold-boots with system, vendor and userdata on microSD. Original internal U-Boot loads the installed source `kernel`, `boot` and `resource` components. This still depends on the internal boot chain; it is not SD-first boot with untouched factory firmware. |
+| Display and touch | The owner confirmed Settings, calibrated taps and scrolling on the physical panel. The source multitouch driver retains this unit's exact original touchscreen-controller firmware/config, with owner approval and recorded hashes. |
+| GPU rendering | Source-built Mesa/Panfork reports `Mali-G31 (Panfork)`, OpenGL ES 3.1. A normal Android GLSurfaceView app, using its default 16-bit depth configuration, passed 300 alternating-color frames with center/corner pixel readbacks. Two concurrent native GPU processes also passed 300 frames each. |
+| Android canvas | A public `HardwareRenderer`/`RenderNode` test passed ten image readbacks; graphics diagnostics reported `Pipeline=Skia (OpenGL)`. A subsequent full boot with `ro.hardware.egl=mesa` also rendered ordinary Settings with that pipeline, and a camera check showed Settings on the panel. |
+| Presentation | The source DRM composer now imports minigbm DMA-BUFs for direct KMS scanout of the GPU-composed image. After a normal reboot, its descriptors included DRM card/render nodes and DMA-BUFs, with no fbdev descriptor or temporary mount. A 300-frame pixel-checking app measured 22.7 fps, compared with about 6 fps through the earlier CPU-copy path. After the switch, the owner reported that the physical display was a lot more responsive; a detailed touch-grid retest was not performed. |
+| Speaker | An output-only source TinyALSA HAL played normal Android AudioTrack tests at 48 kHz stereo and 44.1 kHz mono. Playback heads reached 16,800 and 15,435 frames respectively. An independent microphone recording detected both expected original 1 kHz diagnostic tones, including the resampled mono test. The owner later isolated the two labelled speaker connections: with SPKL disconnected, left-only playback was silent and right-only audible; the opposite connection test also passed. This confirms independent stereo through the same HAL. Test volume was restored after the checks; the HAL input path supplies silence. |
+| Boot selection | Source graphics/audio files are installed on SD alongside the original source-built software-rendering modules. Standard Android property imports select Mesa when the kernel supplies `androidboot.dp100.graphics=mesa`; absent that flag, a tested normal boot retains SwiftShader. After the timed USB RAM test, the resource-only update passed full readback and byte comparison, and the Mesa rendering/audio profile cold-booted using the initial fbdev bridge. The cold boot repeated the 300-frame GLES test, ten HWUI image checks and both AudioTrack formats; a fresh independent microphone recording confirmed both speaker tones. |
+| Enforcement | Source Android tests retain authenticated ADB (`ro.adb.secure=1`) and enforcing SELinux. No permissive-mode GPU workaround was used. |
+
+### Graphics integration and limits
+
+The tested kernel is `4.4.194-dp100-src-wifi5`, built from the public
+[Rockchip 4.4 tree](https://github.com/rockchip-linux/kernel/tree/9ead5f3cbd6e0abd0ac70002205993c953c227ea).
+Its ARM kbase GPU interface differs from upstream Panfrost DRM. GPU userspace was
+built from [Mesa/Panfork's Android Bifrost fork](https://github.com/Mateus2022/mesa-Panfork-android/tree/e07c802a0cdc29682b7f2fb971bab257ee06b234)
+with local compatibility changes. No opaque factory GPU userspace library was
+loaded in these tests.
+
+The local changes include a bounded ARM32 executable allocation, reservation of
+atom zero, completion-watermark handling, Bifrost tiler-state corrections, and an
+Android fallback for a `kcmp` call forbidden by app seccomp. Most importantly,
+the older job-manager submission path needed to honor the existing batch
+`needs_sync` setting before cleanup could recycle GPU descriptors/pools. Before
+that change, broader readbacks returned stale pixels and disabling the buffer
+cache exposed GPU translation faults. After it, 300-frame tests passed with
+normal settings, CPU caching disabled, and buffer caching disabled, as well as
+the concurrent-process and Android-app tests above. These checks are narrower
+than GLES conformance or long-duration application testing.
+
+Android's combined `libGLES_<variant>.so` provider interface was needed for normal
+EGL/GLES dispatch. Source AOSP minigbm provides linear Rockchip buffers. The
+initial framebuffer bridge used a CPU color conversion/copy, measured at about
+190 ms per frame. A later source
+[DRM hardware composer](https://android.googlesource.com/platform/external/drm_hwcomposer/+/e6aedbde1d66fb03c078726fcb8eda55983bdb75/)
+port removes that presentation copy: SurfaceFlinger composes on the GPU and KMS
+scans out the shared buffer on the primary display plane. Per-layer overlay
+optimization is disabled in this first profile.
+
+The existing kernel already provides atomic modesetting, PRIME buffer sharing
+and the required linear RGBA format, but lacks `IN_FENCE_FD`/`OUT_FENCE_PTR`.
+The local composer waits for rendering before a blocking atomic commit. It uses
+DRM events for the permanently attached DSI panel and omits the global hotplug
+socket that the stock composer domain cannot create. libdrm is linked statically;
+the minigbm importer accepts only the tested single-plane linear buffers. This
+work did not change the kernel, internal firmware or SELinux policy rules.
+
+Two temporary trials passed 300 color readbacks at 23.3 and 22.7 fps. Their
+on-frame rollback guards restored all eleven original hardware-library hashes.
+The persistent SD profile then passed a normal reboot and repeated 300 checks
+at 22.7 fps, ten HWUI image checks and 44.1 kHz mono AudioTrack playback. The
+panel mode is about 46.6 Hz; the app benchmark is not a full-refresh or GLES
+conformance result. Its readbacks also mean this does not claim that every
+operation in the test avoids CPU access: the eliminated copy is the full-screen
+presentation copy.
+
+Composer startup statistics reported 28 failed validation tests and 27 failed
+presentations. This version counts an empty-layer no-op as a failed presentation
+before returning success, so the startup figures need further classification.
+The following 681 observed frames added no failed validation/commit counters.
+Long-duration UI, suspend/resume and full conformance testing remain open.
+
+DRM discovery needed read-only device-directory metadata access and a dedicated
+SELinux label/read rule for the exact
+`/sys/devices/platform/display-subsystem/uevent` file. Source host compilation
+passed neverallow checks; the frame's normal boot compiler produced the same
+policy binary. Standard GPU character-device labels and permissions then allowed
+the ordinary app tests. RAM trials automatically restored the original graphics
+and audio libraries, with complete hash comparisons after each trial.
+
+### Boot appearance and controls: January 1 follow-up
+
+A source-built Android boot animation now draws the official Android head and
+an indeterminate moving bar. A normal, untimed reboot completed with this
+animation, and the animation service exited normally. Captures during a
+separate timed RAM boot confirmed changes confined to the moving bar. The logo
+uses Google's [Android robot artwork](https://developer.android.com/distribute/marketing-tools/brand-guidelines)
+with attribution; it is not a percentage estimate of boot completion.
+
+The panel's native mode is 800×1280. A later source animation-layer rotation
+provided the owner's landscape layout; the owner confirmed it in a preview and
+in a photo after a normal reboot. A later owner-performed cold power-cycle
+completed with the landscape revision as part of the permanent controls test
+below. The earlier unrotated version also completed an owner cold power-cycle.
+
+This test leaves the source system image unchanged. Its ext4 shared-blocks
+feature prevents a normal read-write remount. A read-only vendor copy of the
+source-built animation library is bound over the existing system library by
+init; the added policy passed the complete neverallow checks, with SELinux
+remaining enforcing. Removing the init action and restoring the saved SD
+configuration exposed the exact original library hash. The previous
+configuration also passed a normal reboot. A later resource-partition update
+replaced the initial Frameo bitmap with the attributed Android head, rotated
+for landscape. The owner observed the new initial splash during the cold boot
+below. This changes the resource artwork; the bootloader itself is unchanged.
+
+An optional owner-built welcome app plays one short original sound after the
+normal boot broadcast. It has no network or storage permission, respects system
+sound volume/mute, and exposes a disable switch. Normal boot delivery and the
+full 72,000-frame AudioTrack playback completed. This is application-level
+playback evidence; the independent physical-speaker tests above used separate
+diagnostic tones.
+
+A separate landscape-touch issue was traced to Android's saved calibration:
+only rotation 0 contained the measured sensor-to-panel affine mapping;
+rotations 1–3 used identity. Source inspection confirms the affine mapping is
+applied before display rotation. Through Android's existing calibration API,
+the same measured mapping was copied to rotations 1–3, leaving rotation 0
+unchanged. The owner subsequently confirmed correct touch in all four display
+orientations, including after another boot. The original state was backed up;
+API readbacks and the saved state were checked. This correction required no
+kernel or system-image change.
+
+An owner board photo shows separate wired `SPKL` and `SPKR` connections and an
+unpopulated `MIC` connection footprint. The codec's advertised capture endpoint
+and factory mic routing do not establish that a microphone is fitted. The
+installed source HAL's `in_read` returns zero-filled buffers; no working frame
+microphone capture has been demonstrated.
+
+Brightness was a separate Android integration gap: direct writes changed the
+backlight, but Android settings did not, and no lights HIDL service/module was
+installed. A small source backlight HAL plus AOSP's light 2.0 bridge/service
+connected Android to the existing kernel backlight. With SELinux enforcing,
+settings values 180 → 10 → 180 produced matching hardware readbacks; an
+independent camera recording visibly confirmed dimming and brightening. This
+used the normal Android settings service rather than direct backlight writes;
+it does not establish a physical slider-touch test or calibrated luminance.
+Policy uses the existing `sysfs_leds` type for this backlight only, and ueventd
+grants the service access to its brightness attribute. The kernel and internal
+boot components were unchanged. Restoring the previous vendor configuration
+and rebooting verified every previous hash and the absence of the additions;
+reinstallation and another normal reboot repeated the brightness readbacks.
+The original selected brightness was restored afterward.
+
+Two control paths were investigated in a timed RAM kernel/DT test:
+
+- The factory DT contains `gs_sc7a30` at I2C1 address `0x18`, disabled in the
+  earlier source port. A read-only WHO_AM_I query returned `0x11`. A minimal
+  source SC7A30 driver, using the existing Rockchip sensor framework and only
+  volatile control-register writes, initialized it. A source legacy sensors
+  HAL plus AOSP's HIDL 1.0 service exposed it to Android under enforcing policy.
+  A normal app received 100 acceleration samples in approximately five seconds;
+  Android's orientation listener also subscribed after enabling auto-rotation.
+  Stationary magnitude was about 10.8 m/s². Physical testing exposed a mounting
+  matrix error: layout 1 was 90 degrees off, and layout 2 corrected the axis
+  but was 180 degrees out. With layout 4, the owner confirmed correct tilt
+  orientation. This is a physical orientation check, not precision sensor
+  calibration; no calibration/NVM writes were made.
+- Enabling the factory RK8xx `pwrkey` child registered an input device
+  advertising `KEY_POWER`. A physical rear-button press has not yet been
+  correlated with this input; registration alone does not establish that the
+  owner's button now works.
+
+The tested source kernel and layout-4 resource were subsequently installed in
+this unit's normal internal kernel/resource partitions. Each write passed a
+complete SHA-256 readback and byte comparison, with a verified pre-write RAM
+backup. A final audit confirmed the coherent pair and unchanged boot ramdisk,
+U-Boot, trust and complete recovery image. No partition-table, environment or
+userdata writes were made.
+
+The owner then removed UART signal connections, inserted the prepared SD and
+cold-started the frame. Android 11 booted without a host RAM-boot command. The
+ordinary app again received 100 accelerometer samples; 300 GLES pixel checks,
+ten HWUI image checks, 44.1 kHz mono AudioTrack playback, connected Wi-Fi and
+Android brightness readbacks all passed under enforcing SELinux. The owner
+confirmed that rotation, taps and scrolling work after this permanent cold
+boot. The earlier RAM run had also passed the ordinary graphics/audio/Wi-Fi
+checks. Rear-button correlation, precision sensor calibration and general
+upgrade-package validation remain outstanding; these results cover this unit.
+The source OS still requires its prepared SD card.
+
+### Bluetooth: BLE-only bring-up, January 1–2
+
+Bluetooth hardware is present on this unit. The AIC SDIO IDs identify a family
+that includes DC/DW/DL variants; they do not establish the exact chip suffix.
+With UART1 enabled at 1.5 Mbaud with RTS/CTS, standard HCI queries returned a
+controller identity and reported both **LE Supported** and **BR/EDR Not
+Supported**. LE buffer-size queries succeeded; Classic buffer and extended
+feature queries returned an error. This establishes a BLE-only controller with
+the tested firmware, not support for Classic Bluetooth or Bluetooth audio.
+
+A native passive scan received advertisements from 15 distinct devices. A
+source vendor HAL, the AOSP Bluetooth 1.0 service/bridge and a source host-stack
+adaptation subsequently delivered BLE scan results through an ordinary Android
+app: 26 distinct advertisers in one run and 29 with the final UART-only device
+tree. A final repeat received results from 24 advertisers and also passed the
+existing GLES/HWUI, sensor, app-audio, connected-Wi-Fi and brightness checks.
+The latter configuration enables UART1 and its RTS/CTS pinmux while leaving the unused
+factory Bluetooth GPIO node disabled. UART1 is separate from the UART2 pins
+that conflict with SD access. The HAL relies on the existing SDIO BSP's
+controller initialization; it does not download additional firmware or toggle
+the shared Wi-Fi/Bluetooth power GPIOs.
+
+The Android 11 host originally assumed Classic buffers during startup and
+failed against this controller. The adaptation queries the controller's actual
+transport features before choosing BLE-only initialization. The original
+BR/EDR initialization remains unchanged, and BLE encryption capability remains
+required. The replacement source library is bound read-only from SD vendor
+storage; the original system image remains unchanged. A locally generated,
+persistent per-frame controller address is configured through the standard
+Android property rather than programmed into controller nonvolatile storage.
+These are functional bring-up results, not Bluetooth qualification or a pairing
+security audit. Nearby device addresses and names are excluded from this report.
+
+The earlier Settings crash had a separate cause: the previously connected
+devices updater dereferenced a null Bluetooth adapter when no implementation
+was available. A one-condition null guard, built from Settings source and
+installed as an update with the matching platform signature, passed three
+open/close cycles on the normal build with no Bluetooth feature. With an active
+BLE adapter, the same page also passed three cycles without restarting the
+Settings process. No signature bypass was used.
+
+The initial UART-enabled tests used USB-loaded RAM images with a timed return
+to the installed controls build. The SD software changes were removed, the
+underlying original host library and previous configuration hashes were
+verified, and normal boot was tested again.
+
+On January 2, the resource-only device-tree update was installed in this unit's
+normal internal resource partition. Its complete SHA-256 readback and byte
+comparison passed, with a verified pre-write RAM rollback copy. A final audit
+confirmed unchanged U-Boot, trust, full recovery, kernel and boot ramdisk. After
+the owner disconnected UART signal wires and inserted SD, a physical cold start
+reached source Android 11 with UART1 present, without a host RAM-boot command.
+The matching SD software was then reinstalled. After a normal reboot, the BLE
+app received results from 22 advertisers. The previously connected devices
+page and the Pair new device scanning page each passed three cycles with a
+stable Settings process and no crash. No peer was selected or paired.
+The owner then found a separate crash when opening Connection preferences.
+Its stack identified the printing controller calling a null PrintManager on
+this build without a print service. Null handling and availability checks were
+added to Settings before a print service was enabled. The matching-signature APK
+update passed three cycles each of Connection preferences, Connected devices,
+Previously connected devices and Pair new device with a stable Settings process.
+
+An overnight automatic-enable test exposed a second controller issue: scan
+parameter/enable commands returned HCI status `0x0c` while a preceding scan-disable
+command was still pending. The controller advertised five command credits. A
+source host change limits outstanding commands to one only for its exact
+reported version tuple; advertised zero credits remain zero and other controller
+identities keep the original behavior. A scan-format-only workaround was tried
+and removed; the final build retains the original extended-scanning path.
+With command serialization, two three-scan runs received 24/21/22 and 23/24/19
+advertisers respectively. Captures showed at most one outstanding scan command
+and no scan-control errors. Automatic enable and scanning also passed following
+warm RAM-probe and normal-boot returns. These observations establish functional
+compatibility of this controller/firmware, not a general explanation for every
+Bluetooth failure on AIC variants.
+
+Physical cold-start validation of the final serialized-command software is still
+pending. Connections, pairing, GATT service exchange and reconnection have not
+been verified; Classic audio is not supported by the tested controller firmware.
+
+### LAN printing, January 2
+
+The source image already contained AOSP's built-in print service and spooler,
+but lacked the `android.software.print` feature declaration. Adding the standard
+feature XML in SD vendor storage and rebooting started Android PrintManager.
+The Default Print Service was enabled and discovered the owner's Epson printer
+on the LAN, both in the Android printer list and PrintManager's diagnostic state.
+No printer was selected and no print job was submitted: discovery is verified,
+printed output is not.
+
+The single-file feature addition was removed and a normal reboot confirmed that
+the feature and service were absent, with Settings still stable. Reinstallation
+and another normal reboot restored discovery. Connection preferences and Connected
+devices also remained stable with printing enabled. These changes do not replace
+the immutable system image or require an Epson cloud account.
+
+### Internal NAND assessment, January 2
+
+The installed source kernel still disables NAND storage. A separate RAM-only
+identification driver queried bank 0 without registering MTD, block devices or
+an FTL. Its command gate allowed only reset, identification, status and ONFI
+parameter reads; it contains no NAND array-page, program or erase path. Host
+checks exercised the exact register-access implementation and refusal paths.
+Both the identification run and the later extended-parameter run returned to
+the installed untimed Android build with NAND disabled, Wi-Fi connected and
+BLE automatic-enable scanning working.
+
+The chip returned ID `2c a4 08 32 a1 00 00 00`, ONFI manufacturer `SPECTEK`
+and model-family string `FxxB16A256G1KTBAFJ4`. Three base parameter copies had
+valid CRCs and identical contents: 16,384 data bytes plus 2,208 spare bytes per
+page, 2,304 pages per block, 1,008 blocks per LUN, one LUN and three bits per
+cell. The extended parameter page also passed its CRC and advertised 155
+correctable bits per 1,024-byte codeword. These are identification parameters,
+not a measurement of usable logical capacity or media health.
+
+A later fixed-address RAM probe read bank 0, row 0 twice by PIO, including all
+18,592 data/spare bytes; both reads produced the same CRC32. It had no dynamic
+page interface, FTL or program/erase commands and returned to the installed build.
+This was an uncorrected single-page access test, not a full-media backup or a
+validated restore.
+
+The generic v9 NAND driver in this kernel supports at most 70-bit correction
+per 1,024 bytes, so it does not meet that advertised extended-page requirement.
+This comparison does not establish how the original translation layer configured
+or used the chip. Its separate `CONFIG_RK_NAND` implementation includes C glue
+and rebuildable GPL-labelled ARM64 assembly; an offline build linked successfully.
+That full driver has not been enabled on the frame: initialization, garbage
+collection and writeback can change NAND even with a read-only filesystem mount.
+A raw NAND/OOB backup/restore and a compatible, recovery-preserving storage path
+remain prerequisites for migration. No internal system/vendor/userdata migration
+or NAND program/erase operation was performed during these overnight probes.
+
+A read-only capture of the current 512 MiB SD vendor partition was subsequently
+shrunk to 384 MiB on a regular host file, matching the existing internal vendor
+partition's size. The smaller copy passed `e2fsck`; all 202 paths matched for
+file contents, symlink targets, modes and ownership, and their extended attributes
+matched. This proves file-system fit only. The copy still has SD-specific mount
+configuration and has not been installed or booted from internal storage.
+
+### Offline comparison with the shipping NAND driver
+
+The owner's saved kernel retains recoverable function symbols. An offline
+comparison found that its complete 1,568-byte ZFTL chip table and 128-byte option
+table exactly match the source-linked driver. The measured NAND ID matches a
+six-byte table entry whose default ECC field is 70 bits per KiB.
+
+A bounded host model of identification, stopped before reading saved NAND
+metadata, selected the same entry, 70-bit ECC defaults, Micron B16A handling,
+Micron read-retry handler and enabled randomization in both implementations.
+Allocation, ID responses and interface transitions were substituted; this is
+not a live measurement of the saved media configuration. Separate host emulation
+produced identical BCH register writes for 70/60/40/16-bit modes and matching
+randomizer register writes in all 256 index/enable cases. The generic C driver
+uses the same BCH register encodings but leaves randomization disabled and does
+not implement the vendor's logical-sector translation layer.
+
+Consequently, the advertised ONFI 155-bit value alone does not establish a
+compatibility barrier: the shipping driver has an explicit 70-bit default path.
+It remains necessary to reproduce the existing media's mapping, metadata,
+randomization and retry behavior. Whole-driver equivalence and saved-mode
+compatibility have not been proved.
+
+The write risk is concrete: a recovery branch in shipping `flash_info_blk_init`
+calls `flash_info_flush`, which calls erase and page-program routines. No such
+initialization was executed on hardware in this comparison. The next limited
+probe should read corrected information pages without registering an FTL or
+exposing any program/erase path. The earlier component-recovery limits remain.
+
+### Storage, recovery and hardware constraints
+
+The source system can use local SD without a host-served root filesystem. The
+owner's player opened there, and a real Mac uploader test over USB forwarding
+passed pinned TLS, upload/list/removal of synthetic photos, and rejection of an
+unauthenticated request. Cloud-photo/calendar integration is separate work.
+The final SD graphics profile initially lacked Wi-Fi driver initialization:
+the built-in AIC8800 driver remained in its deferred-start state, so Android
+could not create `wlan0`. A source vendor init action now starts the driver at
+boot. After a normal reboot, Android enabled Wi-Fi without a manual driver
+command and returned eight scan rows, with Mesa and enforcing SELinux retained.
+The owner subsequently connected Wi-Fi, and the final DRM profile reconnected
+automatically after reboot. Bidirectional 16 MiB LAN transfers were proved on an
+earlier USB-backed-storage variant and have not been repeated on this final
+profile.
+The temporary on-frame LAN firewall guard was removed at the owner's request;
+router configuration was not changed.
+
+Independent Mac and Linux backups contain the original 3,347,578,880-byte logical
+firmware prefix, SHA-256
+`26d6e9806bc4e4fe35792bc599237ff4164ff9dc3cca35338bcbbcb28060020a`.
+It excludes userdata and physical NAND/OOB. Original U-Boot `rknand` restored the
+complete 64 MiB recovery partition after a one-byte change in unused trailing
+padding; full readback matched the backup. This proves that component restore
+route, not full-device brick recovery or recovery-OS boot.
+
+The source `kernel`, `boot` and `resource` installation passed complete readback
+checks and subsequently cold-booted. U-Boot and trust were retained. Original
+Android 8 is available through restoration of its saved components; it is no
+longer the automatic reboot fallback. The later GPU/audio update wrote only
+the 16 MiB `resource` partition, followed by complete readback/hash/byte comparisons. Fresh hashes of U-Boot, trust,
+recovery, kernel and boot were unchanged. The owner then removed both UART
+signal wires, inserted SD and power-cycled; Android completed boot with Mesa,
+authenticated ADB and enforcing SELinux. The previous known-good software
+resource image and bounded readback/rollback tooling remain available.
+Restoring that previous resource after this update has not been physically
+retested; its guarded rollback path has host tests.
+
+The subsequent DRM composer installation changed only three SD vendor files:
+a new composer library, its file-context mapping and the Mesa profile property
+selecting it. It passed readback checks and a normal reboot; a cold power-cycle
+of this last update has not yet been repeated. The previous Mesa/fbdev property
+file is retained on both hosts and on the frame, with a restore-and-reboot tool.
+The permanent restore script was exercised: after restoring that property
+file, a normal reboot returned to Mesa rendering with the fbdev presentation
+bridge and enforcing SELinux. The DRM profile was then selected again and passed a second normal reboot,
+including the GLES/HWUI, audio and Wi-Fi checks.
+
+Removable SD uses `ff370000.dwmmc`; SDIO Wi-Fi uses `ff380000.dwmmc`.
+**UART2M0 shares removable-SD signal pins. Both UART signal wires were disconnected
+for SD operation; SD was removed before UART bootloader work.** Resolve storage
+by controller and geometry, since removable GPT labels can replace global
+`by-name` aliases as described below.
+
+The main CPU OS and GPU stack now have pinned public-source provenance, with
+local modifications. This does not make every retained firmware component
+source-built: original DDR/early loader, U-Boot/trust, the approved touchscreen
+payload, and opaque Wi-Fi MCU firmware remain separate trust boundaries.
+Android's reported patch level is 2021-10-01 and Linux 4.4 is old; this development
+port and its public development signing keys do not establish current security
+maintenance or a production verified-boot chain. Firmware backups, pairing
+material, private captures and network credentials are excluded from this PR.
+
+## Earlier Android 11 and SD compatibility tests (2026-10-21)
+
+The following community-image tests and limits are historical. The December
+source-built port above supersedes their current-status conclusions.
+
 
 Follow-up on the same `DP100_S101_20250705` unit, using an Apple silicon Mac
 running macOS. This is a one-unit research report, not a portable SD image or
@@ -493,7 +907,7 @@ device and verify its controller, geometry and intended partition before every
 read or write. A failed comparison is a reason to stop and investigate, not to
 overwrite whatever the alias currently names.
 
-### Newer Android remains a porting task
+### October platform-compatibility constraints
 
 The stock build has an ARM64 4.4.138 kernel but 32-bit userspace and Binder,
 blank `ro.vndk.version`, and a vendor matrix declaring VNDK `0.0.0`. The Treble
